@@ -30,6 +30,9 @@ MAX_SECONDS = 600
 TTL = 900
 MAX_STAGES = 4
 PREFIX = 'preludarr-studio-'
+# Every form field: label above its box, box exactly as wide as its grid cell.
+FIELD = 'display:flex;flex-direction:column;gap:4px;min-width:0'
+INPUT = 'width:100%;box-sizing:border-box;margin:0'
 _SESSIONS = {}
 _LOCK = threading.RLock()
 
@@ -383,10 +386,10 @@ def page(app, handler, session):
         parts.extend([f'<p><strong>{_e(theme_history.summary(metadata))}</strong></p><p class="muted">Source length: {item["duration"]:.2f}s · {_e(item["codec"].upper())}</p>',
                       '<form method="post" action="/theme-studio/render">' + hidden,
                       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">',
-                      *[f'<label>{label} (seconds)<input style="width:100%" type="number" name="{k}" min="0" step="0.001" value="{_number(opts[k])}" required></label>'
+                      *[f'<label style="{FIELD}">{label} (seconds)<input style="{INPUT}" type="number" name="{k}" min="0" step="0.001" value="{_number(opts[k])}" required></label>'
                         for k, label in (('start', 'Trim start'), ('end', 'Trim end'), ('fade_in', 'Fade in'), ('fade_out', 'Fade out'))],
-                      f'<label>Song / title<input name="song" maxlength="200" value="{_e(metadata.get("song"))}"></label>',
-                      f'<label>Artist<input name="artist" maxlength="200" value="{_e(metadata.get("artist"))}"></label></div>',
+                      f'<label style="{FIELD}">Song / title<input style="{INPUT}" name="song" maxlength="200" value="{_e(metadata.get("song"))}"></label>',
+                      f'<label style="{FIELD}">Artist<input style="{INPUT}" name="artist" maxlength="200" value="{_e(metadata.get("artist"))}"></label></div>',
                       '<p><label><input type="checkbox" name="normalize" value="1"' + (' checked' if opts['normalize'] else '') +
                       '> Normalize perceived loudness (−16 LUFS target)</label></p>',
                       '<button type="submit">Generate preview</button></form>',
@@ -408,7 +411,7 @@ def page(app, handler, session):
                           ('<p><label><input type="checkbox" name="confirm" value="1" required> Replace the current theme with this exact preview (old theme kept in recycle bin)</label></p>' if item['existing'] else ''),
                           '<button type="submit">Install this preview as theme.mp3</button></form></section>'])
         parts.append('<section class="panel"><form method="post" action="/theme-studio/cancel">' + hidden +
-                     '<button type="submit">Cancel and discard temporary audio</button></form><p class="muted">Editor sessions expire after 15 minutes.</p></section>')
+                     '<button type="submit">Cancel and discard temporary audio</button></form><p class="muted">The editor session expires 15 minutes after you open it or last generate a preview; changing the form alone does not extend it.</p></section>')
     parts.extend([theme_history.panel(app, path), '</main></div></body></html>'])
     return handler.send(200, ''.join(parts))
 
