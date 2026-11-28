@@ -525,9 +525,10 @@ def undo(app, bid):
                         os.close(dst_dir)
         finally:
             os.close(fd)
-        metadata = dict(m.get('theme_metadata') or {})
-        metadata['source'] = 'Recycle bin' + (' · ' + metadata['source'] if metadata.get('source') else '')
-        __import__('theme_history').record(app, folder, metadata=metadata, slug='restore', label='Restored previous theme')
+        if 'theme.mp3' in items:  # only a restored theme.mp3 is a new installation record
+            metadata = dict(m.get('theme_metadata') or {})
+            metadata['source'] = 'Recycle bin' + (' · ' + metadata['source'] if metadata.get('source') else '')
+            __import__('theme_history').record(app, folder, metadata=metadata, slug='restore', label='Restored previous theme')
     finally:
         app._manual_install_lock.release()
     shutil.rmtree(d)

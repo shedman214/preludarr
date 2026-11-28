@@ -204,7 +204,8 @@ def options(fields, duration):
     length = values['end'] - values['start']
     if values['end'] > duration or length < 1:
         raise ValueError('Choose a clip at least one second long within the source.')
-    if max(values['fade_in'], values['fade_out']) > 30 or values['fade_in'] + values['fade_out'] > length:
+    ms = {k: round(v * 1000) for k, v in values.items()}  # compare at the accepted millisecond precision
+    if max(ms['fade_in'], ms['fade_out']) > 30000 or ms['fade_in'] + ms['fade_out'] > ms['end'] - ms['start']:
         raise ValueError('Each fade must be at most 30 seconds; together they must fit inside the clip.')
     values.update(length=length, normalize=fields.get('normalize') == '1')
     return values

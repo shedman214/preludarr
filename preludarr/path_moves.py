@@ -141,13 +141,16 @@ def remap(app, old, new, apply=True):
         if 'task_control' in tables:
             counts['task_priority'] = _move_task_priority(c, old, new, apply)
         if 'theme_install_history' in tables:
-            history = c.execute("SELECT id,path FROM theme_install_history WHERE path=? OR path LIKE ? ESCAPE '\\'", (old, _like(old))).fetchall()
+            # LIKE ignores case; keep only rows _swap really moves (exact root or below it).
+            history = [r for r in c.execute("SELECT id,path FROM theme_install_history WHERE path=? OR path LIKE ? ESCAPE '\\'", (old, _like(old)))
+                       if _swap(r['path'], old, new) is not None]
             counts['theme_install_history'] = len(history)
             if apply:
                 for row in history:
                     c.execute('UPDATE theme_install_history SET path=? WHERE id=?', (_swap(row['path'], old, new), row['id']))
         if 'theme_queue' in tables:
-            q = c.execute("SELECT id,path FROM theme_queue WHERE path=? OR path LIKE ? ESCAPE '\\'", (old, _like(old))).fetchall()
+            q = [r for r in c.execute("SELECT id,path FROM theme_queue WHERE path=? OR path LIKE ? ESCAPE '\\'", (old, _like(old)))
+                 if _swap(r['path'], old, new) is not None]
             counts['theme_queue'] = len(q)
             if apply:
                 for r in q:

@@ -131,7 +131,7 @@ The setup code changes every time the container restarts, and it is only ever sh
 
 From an individual title's Theme Browser, choose **Edit current theme in Studio** or **Edit in Theme Studio** next to a verified AnimeThemes track. Reviewed custom uploads and YouTube audio also have an Edit in Theme Studio button when manual audio installs are enabled. Set start/end times in seconds, fades and optional loudness normalization, then generate a preview. Listen to the current and replacement players and use the waveform to seek. Tick the replacement confirmation box if a theme is already installed.
 
-The rendered MP3 is private to the signed-in editor session and expires after 15 minutes without another edit. Only confirmed installation writes theme.mp3. The previous audio is kept in the existing recycle bin, not a second active-theme library. Theme Browser shows up to 30 recent history entries (up to 200 retained per title); history does not count as a second audio library.
+The rendered MP3 is private to the signed-in editor session and expires 15 minutes after you open it or last generate a preview (changing the form alone does not extend it). Only confirmed installation writes theme.mp3. The previous audio is kept in the existing recycle bin, not a second active-theme library. Theme Browser shows up to 30 recent history entries (up to 200 retained per title); history does not count as a second audio library.
 
 ## Optional import events and media-server mapping
 

@@ -141,6 +141,16 @@ check('Provider song, artist, OP/ED number, variant and exact source ID are save
       meta['song'] == 'Opening fixture' and meta['artist'] == 'Fixture band' and meta['track'] == 'OP2'
       and meta['version'] == '2' and meta['source_id'] == 'fixture:77')
 
+# Library Health keeps theme.mp3 and archives only an extra file: undo must not invent a new history record.
+shutil.copyfile(fixture, second / 'theme.m4a')
+before = history.rows(app, second)
+theme_review.keep(app, str(second), 'theme.mp3')
+extra = [b for b in theme_review.batches(app) if b.get('kind') != 'replaced' and Path(b.get('folder', '')) == second]
+if extra:
+    theme_review.undo(app, extra[0]['id'])
+check('Undo that leaves theme.mp3 unchanged keeps its recorded metadata', extra and (second / 'theme.m4a').exists()
+      and history.rows(app, second) == before and history.current(app, second)['song'] == 'Opening fixture')
+
 # A reviewed custom upload can enter Studio without a new upload, and disabling
 # manual installs still prevents a later Studio install.
 stage = Path(tempfile.mkdtemp(prefix='themearr-custom-upload-', dir=app.CONFIG))
@@ -170,7 +180,15 @@ check('Expired editor sessions are removed with their temporary audio', rejected
 # Move metadata with existing library-root state.
 import path_moves
 moved = work / 'moved-root'
+other_case = Path(str(root).replace('/anime', '/Anime')) / first.name  # a different folder: SQLite LIKE ignores case
+with app.db() as c:
+    c.execute("INSERT INTO theme_install_history(path,at,source,song,artist,track,version,source_id,duration,details,size,mtime_ns) "
+              "VALUES(?,0,'Fixture','','','','','',NULL,'',0,0)", (str(other_case),))
 path_moves.remap(app, root, moved)
 check('Installation history follows a moved library root', not history.rows(app, first) and len(history.rows(app, moved / first.name)) == 2)
+check('A folder differing only in letter case is not moved and does not abort the move', len(history.rows(app, other_case)) == 1)
+check('Fades that exactly fill the clip are accepted at millisecond precision',
+      studio.options({'start': '0', 'end': '3.3', 'fade_in': '1.1', 'fade_out': '2.2'}, 6)['length'] == 3.3
+      and rejected(lambda: studio.options({'start': '0', 'end': '3.3', 'fade_in': '1.1', 'fade_out': '2.201'}, 6)))
 print(f'{sum(results)}/{len(results)} passed')
 sys.exit(0 if all(results) else 1)
