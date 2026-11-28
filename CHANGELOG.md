@@ -9,6 +9,14 @@ Versions follow [Semantic Versioning](https://semver.org/):
 
 Each release says what changed for users. Upgrades keep your data, settings and backups unless a release says otherwise.
 
+## [1.19.1] — 2026-11-28
+
+A small layout fix for Theme Studio.
+
+### 🔧 Fixed
+- **Theme Studio form layout.** The trim, fade, song and artist boxes now fit their columns on wide screens and stack full-width under their labels on phones, instead of overlapping or sticking out of the panel.
+- **Clearer session timeout.** The Studio page now says the editor session expires 15 minutes after you open it or last generate a preview, and that changing the form alone does not extend it.
+
 ## [1.19.0] — 2026-11-28
 
 This update gives you a complete audio review and editing workspace before you commit a new theme to your library.
