@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""YouTube cookie controls for authenticated Themearr Settings."""
+"""YouTube cookie controls for authenticated Preludarr Settings."""
 
 import html
 import os
@@ -48,8 +48,8 @@ COOKIE_GUIDE = (
 #   1. local (no network): format, YouTube sign-in cookies present, expiry dates;
 #   2. one live, rate-limited yt-dlp request to a page that only works when signed in (Watch Later), using a
 #      throw-away COPY of the file — yt-dlp rewrites cookie files, and the saved file must stay exactly as uploaded.
-# Cookie values are never shown, logged or stored; only the outcome is saved (themearr_youtube_cookie_test.json).
-TEST_FILE = 'themearr_youtube_cookie_test.json'
+# Cookie values are never shown, logged or stored; only the outcome is saved (preludarr_youtube_cookie_test.json).
+TEST_FILE = 'preludarr_youtube_cookie_test.json'
 SIGN_IN = ('SID', '__Secure-1PSID', '__Secure-3PSID', 'SAPISID', 'LOGIN_INFO')
 TEST_URL = 'https://www.youtube.com/playlist?list=WL'
 
@@ -96,7 +96,7 @@ def live_check(directory):
     if not exe:
         return False, 'yt-dlp is not installed in Preludarr.'
     __import__('ratelimit').wait('youtube')
-    stage = tempfile.mkdtemp(prefix='.themearr-cookietest-', dir=str(directory))
+    stage = tempfile.mkdtemp(prefix='.preludarr-cookietest-', dir=str(directory))
     try:
         os.chmod(stage, 0o700)
         copy = os.path.join(stage, 'cookies.txt')

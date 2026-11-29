@@ -48,7 +48,7 @@ def upload_backup(config, handler):
         if len(S._files(config))>=20: raise ValueError('Backup limit reached')
         temporary=None
         try:
-            with tempfile.NamedTemporaryFile(prefix='.themearr-upload-',suffix='.zip',dir=root,delete=False) as f:
+            with tempfile.NamedTemporaryFile(prefix='.preludarr-upload-',suffix='.zip',dir=root,delete=False) as f:
                 temporary=Path(f.name)
                 f.write(data);f.flush();os.fsync(f.fileno())
             S.verify_archive(temporary)

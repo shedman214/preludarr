@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""AniDB identification for Themearr (V1.7.0, Smart Matching 2.0 foundation — no Shoko).
+"""AniDB identification for Preludarr (V1.7.0, Smart Matching 2.0 foundation — no Shoko).
 
 Only used when Original Matching found nothing; it never changes Original Matching, never installs and
 never saves a match by itself. It suggests AnimeThemes entries whose AniDB ID matches the folder:
@@ -376,7 +376,7 @@ def _test_client(config):
 
 
 def settings_post(handler, config, redirect):
-    """POST /anidb-settings (sign-in and same-origin already checked by Themearr)."""
+    """POST /anidb-settings (sign-in and same-origin already checked by Preludarr)."""
     try:
         length = int(handler.headers.get('Content-Length', '0'))
         if not 1 <= length <= 2048:
@@ -390,9 +390,9 @@ def settings_post(handler, config, redirect):
             client = form.get('client', [''])[0].strip()
             ver = form.get('clientver', [''])[0].strip()
             if client and not re.fullmatch(r'[a-z0-9_-]{1,32}', client):
-                return redirect(handler, '/media-servers?anidb_notice=Client+name:+lowercase+letters,+digits,+-+or+_+only#themearr-anidb')
+                return redirect(handler, '/media-servers?anidb_notice=Client+name:+lowercase+letters,+digits,+-+or+_+only#preludarr-anidb')
             if ver and not re.fullmatch(r'[0-9]{1,6}', ver):
-                return redirect(handler, '/media-servers?anidb_notice=Client+version+must+be+a+number#themearr-anidb')
+                return redirect(handler, '/media-servers?anidb_notice=Client+version+must+be+a+number#preludarr-anidb')
             current.update(client=client or current['client'], clientver=ver or current['clientver'],
                            enabled=form.get('enabled', [''])[0] == '1')
             _save_settings(config, current)
@@ -417,7 +417,7 @@ def settings_post(handler, config, redirect):
                 msg = 'AniDB title list refresh started'
         else:
             return handler.send(400, 'Unknown action', 'text/plain')
-        return redirect(handler, '/media-servers?' + urllib.parse.urlencode({'anidb_notice': msg}) + '#themearr-anidb')
+        return redirect(handler, '/media-servers?' + urllib.parse.urlencode({'anidb_notice': msg}) + '#preludarr-anidb')
     except (UnicodeDecodeError, ValueError, OSError):
         return handler.send(400, 'Could not update AniDB settings.', 'text/plain')
 
@@ -432,7 +432,7 @@ def settings_html(config, notice=''):
     list_status = (f"{st['anime']:,} anime · updated {st['updated']}" if st['available'] else
                    ('loading…' if st['loading'] or st['downloading'] else 'not downloaded yet'))
     client_status = (f"{s['client']} v{s['clientver']}" if s['client'] and s['clientver'] else 'Not configured (optional)')
-    return ('''<section id="themearr-anidb" aria-labelledby="anidb-title" style="margin:24px 0;padding:23px;border:1px solid #485c7b;background:#1c283e;border-radius:14px;color:#edf4ff">
+    return ('''<section id="preludarr-anidb" aria-labelledby="anidb-title" style="margin:24px 0;padding:23px;border:1px solid #485c7b;background:#1c283e;border-radius:14px;color:#edf4ff">
 <h2 id="anidb-title">''' + _logo(72) + '''<span style="position:absolute;left:-9999px">AniDB</span></h2>
 <p style="color:#c5d4ea">Used by Smart Matching 2.0 to identify anime by their AniDB ID. Original Matching always runs first and is never changed; AniDB results are suggestions you confirm.</p>'''
             + ('<p role="status" style="border:1px solid #617aa2;padding:10px;background:#304565">' + _e(notice[:200]) + '</p>' if notice else '') +
@@ -451,13 +451,13 @@ def settings_html(config, notice=''):
 <p style="color:#c5d4ea">AniDB does not issue API keys. Its live API identifies a <em>registered client</em> instead. Not required today — only for future features that ask AniDB directly (for example exact years and episode data). How to get one:</p>
 <ol style="color:#c5d4ea;line-height:1.5">
 <li>Create a free AniDB account: <a style="color:#a7c9ff" href="''' + _REGISTER + '''" target="_blank" rel="noopener noreferrer">anidb.net registration ↗</a></li>
-<li>Sign in, then register a client: <a style="color:#a7c9ff" href="''' + _ADD_CLIENT + '''" target="_blank" rel="noopener noreferrer">Add client ↗</a> — choose <strong>HTTP API</strong>, pick a lowercase name (e.g. <code>themearr</code>) and version <code>1</code>.</li>
+<li>Sign in, then register a client: <a style="color:#a7c9ff" href="''' + _ADD_CLIENT + '''" target="_blank" rel="noopener noreferrer">Add client ↗</a> — choose <strong>HTTP API</strong>, pick a lowercase name (e.g. <code>preludarr</code>) and version <code>1</code>.</li>
 <li>Enter the same name and version here, Save, then Test.</li>
 </ol>
 <p style="color:#c5d4ea">AniDB is strict about request rates (bans for over-use); Preludarr keeps requests to a minimum. <a style="color:#a7c9ff" href="''' + _API_DOCS + '''" target="_blank" rel="noopener noreferrer">HTTP API rules ↗</a></p>
 <form method="post" action="/anidb-settings" autocomplete="off">
 <label for="anidb-client" style="display:block;margin:11px 0 4px;font-weight:600">Client name</label>
-<input id="anidb-client" name="client" maxlength="32" pattern="[a-z0-9_-]{1,32}" placeholder="''' + _e(s['client'] or 'e.g. themearr') + '''" style="display:block;width:100%;padding:11px;background:#101c30;color:#fff;border:1px solid #647da0;border-radius:7px">
+<input id="anidb-client" name="client" maxlength="32" pattern="[a-z0-9_-]{1,32}" placeholder="''' + _e(s['client'] or 'e.g. preludarr') + '''" style="display:block;width:100%;padding:11px;background:#101c30;color:#fff;border:1px solid #647da0;border-radius:7px">
 <label for="anidb-ver" style="display:block;margin:11px 0 4px;font-weight:600">Client version</label>
 <input id="anidb-ver" name="clientver" maxlength="6" inputmode="numeric" pattern="[0-9]{1,6}" placeholder="''' + _e(s['clientver'] or 'e.g. 1') + '''" style="display:block;width:100%;padding:11px;background:#101c30;color:#fff;border:1px solid #647da0;border-radius:7px">
 <label style="display:flex;gap:8px;align-items:center;margin:12px 0"><input type="checkbox" name="enabled" value="1"''' + (' checked' if s['enabled'] else '') + '''> Use AniDB identification in the Theme Browser</label>

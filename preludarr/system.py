@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Themearr System V1: authenticated System hub, safe online backup and log viewer.
+"""Preludarr System V1: authenticated System hub, safe online backup and log viewer.
 
-Caller MUST pass through Themearr's existing auth.get/auth.post guards before routing.
+Caller MUST pass through Preludarr's existing auth.get/auth.post guards before routing.
 Restore intentionally requires stopped-container host CLI, never web execution.
 No Docker socket, shell calls, archive extraction, or media writes.
 """
@@ -119,7 +119,7 @@ def create_backup(config):
     name='tsbackup-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+secrets.token_hex(4)+'.zip'
     staged=None
     try:
-        with tempfile.TemporaryDirectory(prefix='.themearr-backup-',dir=root) as tdir:
+        with tempfile.TemporaryDirectory(prefix='.preludarr-backup-',dir=root) as tdir:
             tmp=Path(tdir)
             dbcopy=tmp/'library.db'
             source=sqlite3.connect('file:'+quote(str(db))+'?mode=ro',uri=True,timeout=15)
@@ -280,7 +280,7 @@ def _health_text(config):
     """V1.9.3: one-line summary of the last Library Health scan (read-only)."""
     try:
         import json as _j
-        data=_j.loads((Path(config)/'themearr_library_health.json').read_text())
+        data=_j.loads((Path(config)/'preludarr_library_health.json').read_text())
         n=sum((data.get('counts') or {}).values())
         return ('No problems found' if not n else str(n)+' finding(s)')+' · last scan '+time.strftime('%Y-%m-%d %H:%M',time.localtime(data['at']))
     except Exception:
@@ -304,7 +304,7 @@ def _about_html():
 
 
 def _cards(config):
-    """System Overview (V1.9.8): real information already known to Themearr; every card links to its tab and says how fresh it is."""
+    """System Overview (V1.9.8): real information already known to Preludarr; every card links to its tab and says how fresh it is."""
     import sys as _sys
     ui=__import__('ui')
     app=_sys.modules.get('app') or _sys.modules.get('__main__')
@@ -332,7 +332,7 @@ def _cards(config):
     else:
         card('Backups','/system?tab=backup','current','None yet','Create one on Backup &amp; Restore'+('; automatic backups are on.' if __import__('auto_backup').load(config)['enabled'] else '.'))
     try:
-        h=json.loads((Path(config)/'themearr_library_health.json').read_text())
+        h=json.loads((Path(config)/'preludarr_library_health.json').read_text())
         counts=h.get('counts') or {}
         lh=__import__('library_health')
         top=sorted(counts.items(),key=lambda kv:(lh.SEV_ORDER[lh.FINDINGS[kv[0]][0]],-kv[1]))[:3]
@@ -520,7 +520,7 @@ def _logs_page(config,query):
         files=logger._files(config)
         if not files:return '<section class="panel"><h2>Application logs</h2><p>No log files yet — Preludarr writes them as it runs.</p></section>'
         file=(query.get('file',[logger.MAIN_LOG])[0])[:64]
-        file=logger.resolve_name(file,{f[0] for f in files})  # 1.15.1: old themearr.log links
+        file=logger.resolve_name(file,{f[0] for f in files})  # 1.15.1: old preludarr.log links
         if not logger.permitted(file) or file not in {f[0] for f in files}:file=files[0][0]
         text=logger._read(config,file,limit=512*1024)
         q=(query.get('q',[''])[0])[:100]

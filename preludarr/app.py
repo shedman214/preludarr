@@ -3,13 +3,15 @@
 """Preludarr (formerly Splicarr and Themearr): self-hosted theme songs for your library. Run: python3 app.py"""
 import os, sys, collections, json, sqlite3, threading, time, re, urllib.request, urllib.parse, subprocess, tempfile, shutil, html, hashlib, contextlib, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-# Settings may use PRELUDARR_* (1.12), SPLICARR_* (1.10/1.11) or the original THEMEARR_* names; an existing THEMEARR_* value wins
-# (THEMEARR_* wins if both are set, so an existing template is never overridden).
+# Settings use PRELUDARR_* names. The names of older releases still work: the original THEMEARR_* and SPLICARR_* (1.10/1.11).
+# When several are set, THEMEARR_* wins, then SPLICARR_*, exactly as before 1.20, so an existing template is never overridden.
 for _k in ('WRITE_AUTH','EXTRA_ALLOWED_HOSTS','LIBRARY_MOUNTS','MANUAL_INSTALL_ENABLED','PUBLIC_URL','DEMO'):
- for _p in ('SPLICARR_','PRELUDARR_'):
-  if os.environ.get(_p+_k) is not None and os.environ.get('THEMEARR_'+_k) is None:os.environ['THEMEARR_'+_k]=os.environ[_p+_k]
+ for _p in ('THEMEARR_','SPLICARR_'):
+  if os.environ.get(_p+_k) is not None:os.environ['PRELUDARR_'+_k]=os.environ[_p+_k];break
 # 1.12: a restore confirmed on the Backup page runs here, before any module opens the database or a settings file.
 if __name__=='__main__':__import__('restore').apply_pending(os.getenv('CONFIG_DIR','/config'))
+# 1.20: settings files from before the rename get their Preludarr names (once, never overwriting) — see legacy_names.py
+if __name__=='__main__':__import__('legacy_names').migrate_config(os.getenv('CONFIG_DIR','/config'),log=lambda m:print(m,flush=True))
 from pathlib import Path
 from datetime import datetime, timezone
 import custom_upload
@@ -80,6 +82,7 @@ STATUS={'running':False,'message':'Idle','last_scan':None,'active_path':None,'st
 def db():
  c=sqlite3.connect(DB,timeout=15); c.row_factory=sqlite3.Row
  c.execute('PRAGMA journal_mode=WAL')
+ __import__('legacy_names').migrate_tables(c)  # 1.20: old poster-request table names, renamed once
  c.execute('CREATE TABLE IF NOT EXISTS shows (path TEXT PRIMARY KEY, library TEXT, name TEXT, state TEXT, detail TEXT, updated TEXT)')
  c.execute('CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, name TEXT, status TEXT, detail TEXT)')
  c.execute('CREATE TABLE IF NOT EXISTS posters (path TEXT PRIMARY KEY, status TEXT, checked INTEGER, provider TEXT)')
@@ -450,7 +453,7 @@ POSTER_RETRY_ERRORS={
  POSTER_LINKED_FOLDER:POSTER_LINKED_FOLDER,
 }
 
-POSTER_RETRY_SCRIPT='''<script>/* themearr-retry-poster-v2 (V1.6.2): poster-only retries that follow the real job status */
+POSTER_RETRY_SCRIPT='''<script>/* preludarr-retry-poster-v2 (V1.6.2): poster-only retries that follow the real job status */
 (function () {
   "use strict";
   const POLL_MS = 3000, MAX_POLLS = 20;  // about one minute, then a clear "still searching" message
@@ -494,13 +497,13 @@ POSTER_RETRY_SCRIPT='''<script>/* themearr-retry-poster-v2 (V1.6.2): poster-only
   function offerChoice(form, path) {
     // Possible posters exist: give the card a real "Select Poster Manually" button (opens the in-page picker).
     const tools = form.closest('.poster-tools') || form.parentElement;
-    if (!window.themearrPicker || tools.querySelector('[data-poster-pick]')) return;
+    if (!window.preludarrPicker || tools.querySelector('[data-poster-pick]')) return;
     const card = form.closest('.anime-card');
     const title = card && card.querySelector('.card-title');
-    form.after(window.themearrPicker.pickButton(path, title ? title.textContent.trim() : 'this anime'));
+    form.after(window.preludarrPicker.pickButton(path, title ? title.textContent.trim() : 'this anime'));
   }
 
-  document.addEventListener('themearr:poster-chosen', function (event) {
+  document.addEventListener('preludarr:poster-chosen', function (event) {
     for (const pick of document.querySelectorAll('[data-poster-pick]')) {
       if (pick.getAttribute('data-poster-pick') !== event.detail.path) continue;
       const tools = pick.closest('.poster-tools');
@@ -1070,7 +1073,7 @@ def stage_verified_theme_audio(track, staging_root):
   raise ValueError('Invalid staging root')
 
  with tempfile.TemporaryDirectory(
-  prefix='themearr-download-',
+  prefix='preludarr-download-',
   dir=staging_root
  ) as private_dir:
   private_path=Path(private_dir)
@@ -1188,7 +1191,7 @@ def _manual_install_mp3_unlocked(folder, source_audio, replace=False, expected_f
   existing=theme_state()
   if existing is not None and not replace:
    raise ValueError('Existing theme requires explicit replacement')
-  staged_name='.themearr-manual-'+secrets.token_hex(16)+'.mp3'
+  staged_name='.preludarr-manual-'+secrets.token_hex(16)+'.mp3'
   staged_fd=os.open(
    staged_name,
    os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,
@@ -1605,25 +1608,25 @@ LIBRARY_SEARCH_CSS='''<style>
 .ls-panel .ls-check{display:inline-flex!important;align-items:center;gap:6px;margin:0!important;height:40px;color:#cfe0f8;font-size:14.5px}
 .ls-panel .ls-check input{width:18px;height:18px;margin:0;accent-color:#4f8ff7}
 .ls-panel .ls-help{grid-column:2/-1;max-width:68ch;color:#9fb0cc;font-size:13.5px;line-height:1.5}
-.ls-panel .ls-link,.ls-panel #themearr-queue-reopen{background:transparent!important;color:#9fd0ff!important;border:0!important;padding:0 2px!important;margin:0!important;height:40px;
+.ls-panel .ls-link,.ls-panel #preludarr-queue-reopen{background:transparent!important;color:#9fd0ff!important;border:0!important;padding:0 2px!important;margin:0!important;height:40px;
  display:inline-flex;align-items:center;font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
-.ls-panel .ls-link:hover,.ls-panel #themearr-queue-reopen:hover{color:#c6e3ff!important}
+.ls-panel .ls-link:hover,.ls-panel #preludarr-queue-reopen:hover{color:#c6e3ff!important}
 /* V1.9.9: each bulk row is one grid: category | action | its queue link, explanation under the action.
    The forms use display:contents so their parts sit in the row grid; the forms and their submission are unchanged. */
-.ls-panel .ls-rowwrap,.ls-panel #themearr-poster-actionbar{display:grid!important;grid-template-columns:150px max-content minmax(0,1fr);column-gap:16px;row-gap:6px;align-items:center;width:100%}
-.ls-panel .ls-rowwrap>form.ls-row,.ls-panel #themearr-poster-actionbar>form.ls-row{display:contents!important}
-.ls-panel .ls-rowwrap .ls-cat,.ls-panel #themearr-poster-actionbar .ls-cat{grid-column:1;grid-row:1}
-.ls-panel .ls-rowwrap .ls-act,.ls-panel #themearr-poster-actionbar .ls-act{grid-column:2;grid-row:1}
-.ls-panel .ls-rowwrap .ls-help,.ls-panel #themearr-poster-actionbar .ls-help{grid-column:2/-1;grid-row:2}
-.ls-panel .ls-rowwrap .ls-link,.ls-panel #themearr-poster-actionbar #themearr-queue-reopen{grid-column:3;grid-row:1;justify-self:start}
+.ls-panel .ls-rowwrap,.ls-panel #preludarr-poster-actionbar{display:grid!important;grid-template-columns:150px max-content minmax(0,1fr);column-gap:16px;row-gap:6px;align-items:center;width:100%}
+.ls-panel .ls-rowwrap>form.ls-row,.ls-panel #preludarr-poster-actionbar>form.ls-row{display:contents!important}
+.ls-panel .ls-rowwrap .ls-cat,.ls-panel #preludarr-poster-actionbar .ls-cat{grid-column:1;grid-row:1}
+.ls-panel .ls-rowwrap .ls-act,.ls-panel #preludarr-poster-actionbar .ls-act{grid-column:2;grid-row:1}
+.ls-panel .ls-rowwrap .ls-help,.ls-panel #preludarr-poster-actionbar .ls-help{grid-column:2/-1;grid-row:2}
+.ls-panel .ls-rowwrap .ls-link,.ls-panel #preludarr-poster-actionbar #preludarr-queue-reopen{grid-column:3;grid-row:1;justify-self:start}
 .ls-panel a:focus-visible,.ls-panel button:focus-visible,.ls-panel input:focus-visible,.ls-panel select:focus-visible{outline:3px solid #8fc1ff;outline-offset:2px}
 @container ls (max-width:1000px){.ls-panel .ls-toolbar{grid-template-columns:repeat(3,minmax(0,1fr)) auto}.ls-panel .ls-toolbar.ls-notype{grid-template-columns:repeat(2,minmax(0,1fr)) auto}.ls-panel .ls-title{grid-column:1/-1}}
 @container ls (max-width:640px){
  .ls-panel .ls-toolbar,.ls-panel .ls-toolbar.ls-notype{grid-template-columns:1fr}.ls-panel .ls-buttons .ls-btn{flex:1 1 0;height:44px}
  .ls-panel .ls-toolbar input[type=search],.ls-panel .ls-toolbar select{height:44px}
  .ls-panel .ls-row{grid-template-columns:1fr}.ls-panel .ls-help{grid-column:1}.ls-panel .ls-act{flex-wrap:wrap}.ls-panel .ls-act .ls-btn{flex:1 1 100%;width:100%;height:44px;white-space:normal;text-align:center}
- .ls-panel .ls-rowwrap,.ls-panel #themearr-poster-actionbar{grid-template-columns:1fr}.ls-panel .ls-link,.ls-panel #themearr-queue-reopen{height:44px}
- .ls-panel .ls-rowwrap .ls-cat,.ls-panel .ls-rowwrap .ls-act,.ls-panel .ls-rowwrap .ls-help,.ls-panel .ls-rowwrap .ls-link,.ls-panel #themearr-poster-actionbar .ls-cat,.ls-panel #themearr-poster-actionbar .ls-act,.ls-panel #themearr-poster-actionbar .ls-help,.ls-panel #themearr-poster-actionbar #themearr-queue-reopen{grid-column:1;grid-row:auto}}
+ .ls-panel .ls-rowwrap,.ls-panel #preludarr-poster-actionbar{grid-template-columns:1fr}.ls-panel .ls-link,.ls-panel #preludarr-queue-reopen{height:44px}
+ .ls-panel .ls-rowwrap .ls-cat,.ls-panel .ls-rowwrap .ls-act,.ls-panel .ls-rowwrap .ls-help,.ls-panel .ls-rowwrap .ls-link,.ls-panel #preludarr-poster-actionbar .ls-cat,.ls-panel #preludarr-poster-actionbar .ls-act,.ls-panel #preludarr-poster-actionbar .ls-help,.ls-panel #preludarr-poster-actionbar #preludarr-queue-reopen{grid-column:1;grid-row:auto}}
 </style>'''
 CSS='''
 /* V1.9.9: compact dark audio players on every page (native controls; color-scheme makes Chrome/Edge draw them dark, no player library) */
@@ -1632,7 +1635,7 @@ audio::-webkit-media-controls-panel{background:#16233a}
 /* V1.9.3: readable default for plain links on dark panels (was browser blue / visited purple). :where() = zero specificity, so every existing link style still wins. */
 :where(main) :where(a:link,a:visited){color:#9fd0ff}
 
-/* Themearr v0.7 readable anime titles */
+/* Preludarr v0.7 readable anime titles */
 .card-title a,
 .card-title a:link,
 .card-title a:visited,
@@ -1669,8 +1672,8 @@ audio::-webkit-media-controls-panel{background:#16233a}
  overflow-wrap:break-word;
 }
 
-/* Themearr v0.7 emoji sidebar */
-.themearr-sidebar{
+/* Preludarr v0.7 emoji sidebar */
+.preludarr-sidebar{
  position:fixed;
  top:0;
  left:0;
@@ -1691,13 +1694,13 @@ audio::-webkit-media-controls-panel{background:#16233a}
  padding:12px 10px 22px;
  color:#fff;
 }
-.themearr-sidebar nav{
+.preludarr-sidebar nav{
  display:flex;
  flex-direction:column;
  gap:5px;
 }
-.themearr-sidebar nav a,
-.themearr-sidebar .nav-soon{
+.preludarr-sidebar nav a,
+.preludarr-sidebar .nav-soon{
  display:block;
  padding:12px 11px;
  border-radius:8px;
@@ -1705,12 +1708,12 @@ audio::-webkit-media-controls-panel{background:#16233a}
  color:#e5e7eb;
  font-size:14px;
 }
-.themearr-sidebar nav a:hover,
-.themearr-sidebar nav a:focus{
+.preludarr-sidebar nav a:hover,
+.preludarr-sidebar nav a:focus{
  background:#263c60;
  color:#93c5fd;
 }
-.themearr-sidebar .nav-soon{
+.preludarr-sidebar .nav-soon{
  color:#8d9ab1;
  cursor:default;
 }
@@ -1724,11 +1727,11 @@ audio::-webkit-media-controls-panel{background:#16233a}
  color:#94a3b8;
  font-size:12px;
 }
-.themearr-content{
+.preludarr-content{
  margin-left:215px;
  min-width:0;
 }
-.themearr-content main{
+.preludarr-content main{
  max-width:1600px;
 }
 #dashboard,
@@ -1737,7 +1740,7 @@ audio::-webkit-media-controls-panel{background:#16233a}
  scroll-margin-top:18px;
 }
 @media(max-width:800px){
- .themearr-sidebar{
+ .preludarr-sidebar{
   position:relative;
   width:100%;
   height:auto;
@@ -1748,19 +1751,19 @@ audio::-webkit-media-controls-panel{background:#16233a}
  .sidebar-brand{
   padding:8px;
  }
- .themearr-sidebar nav{
+ .preludarr-sidebar nav{
   flex-direction:row;
   flex-wrap:wrap;
  }
- .themearr-sidebar nav a,
- .themearr-sidebar .nav-soon{
+ .preludarr-sidebar nav a,
+ .preludarr-sidebar .nav-soon{
   padding:9px;
   font-size:12px;
  }
  .sidebar-footer{
   display:none;
  }
- .themearr-content{
+ .preludarr-content{
   margin-left:0;
  }
 }
@@ -1770,7 +1773,7 @@ body{font:15px system-ui;background:#0e1422;color:#e7ecf6;margin:0}header{backgr
 .view-toggle button{background:#263650;color:#e7ecf6;border:1px solid #405574}
 .view-toggle button.active{background:#477df2;border-color:#477df2}
 
-/* Themearr adjustable poster sizes */
+/* Preludarr adjustable poster sizes */
 .poster-grid{
  display:grid;
  grid-template-columns:repeat(auto-fill,minmax(0,min(100%,var(--poster-width,220px))));
@@ -1811,14 +1814,14 @@ from login import Auth
 auth=Auth()
 
 
-# --- BEGIN THEMEARR POSTER RECOVERY V1 ---
+# --- BEGIN PRELUDARR POSTER RECOVERY V1 ---
 # Poster-only controls. No audio/theme install endpoints are affected.
 POSTER_V1_LOCK = threading.Lock()
 POSTER_V1_MANUAL_ATTEMPTS = []
 POSTER_V1_BULK_LAST = 0.0
 
 
-# ===== THEMEARR POSTER RECOVERY V2 =====
+# ===== PRELUDARR POSTER RECOVERY V2 =====
 # Uses existing posters table as the durable eligibility/retry queue.
 # The only additional table stores a persistent pause/resume setting.
 
@@ -1958,7 +1961,7 @@ def poster_v2_panel():
                '}catch(e){}}const v2Timer=setInterval(refresh,5000);})();</script>',
                '</section>']
     return ''.join(output)
-# ===== END THEMEARR POSTER RECOVERY V2 =====
+# ===== END PRELUDARR POSTER RECOVERY V2 =====
 
 def poster_v1_snapshot():
     """Live counts from the poster cache and existing poster attempt table."""
@@ -2112,15 +2115,15 @@ def poster_v1_retry_missing(handler):
             [(p, 'queued', 0, '') for p in missing_paths]
         )
     return auth.redirect(handler, '/?view=activity#poster-recovery')
-# --- END THEMEARR POSTER RECOVERY V1 ---
+# --- END PRELUDARR POSTER RECOVERY V1 ---
 
 
-# --- THEMEARR MANUAL POSTERS V1.6.3 ---
+# --- PRELUDARR MANUAL POSTERS V1.6.3 ---
 def poster_manual_post(handler):
  """Choose / search / upload / reset a poster for one title (poster_manual)."""
  app=sys.modules[__name__]
  route=handler.path
- back=lambda path,msg,**extra:auth.redirect(handler,'/themes?'+urllib.parse.urlencode({'path':path,'poster_msg':msg,**extra})+'#themearr-poster-panel')
+ back=lambda path,msg,**extra:auth.redirect(handler,'/themes?'+urllib.parse.urlencode({'path':path,'poster_msg':msg,**extra})+'#preludarr-poster-panel')
  if route=='/poster-upload':
   try:
    token,path=poster_manual.stage_upload(app,handler)
@@ -2171,10 +2174,10 @@ def poster_manual_post(handler):
  if field('ajax')=='1':
   return handler.send(200,json.dumps({'ok':not failed,'message':message}),'application/json')
  return back(path,message)
-# --- END THEMEARR MANUAL POSTERS V1.6.3 ---
+# --- END PRELUDARR MANUAL POSTERS V1.6.3 ---
 
 
-# THEMEARR SMART MATCHING V4 / MEDIA SERVERS V1
+# PRELUDARR SMART MATCHING V4 / MEDIA SERVERS V1
 import media_servers
 
 class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler):  # 1.12: timeouts, size limits, bounded concurrency
@@ -2385,7 +2388,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
     CSS,
     '</style>',poster_manual.PICKER_ASSETS,'</head><body>',
     full_sidebar('themes',fixed=True),  # V1.7.3 shared sidebar, Theme Browser highlighted
-    '<div class="themearr-content"><main>',
+    '<div class="preludarr-content"><main>',
     '<div class="panel"><h2>🎶 Theme Browser</h2>',
     '<p class="muted">Find, preview and install theme songs for your series and movies.</p>',
    ]
@@ -2418,13 +2421,13 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
      changed=__import__('region').when(info.st_mtime)
      meta=theme_history.current(sys.modules[__name__],selected) if not fragment_mode else None
      url='/current-theme?'+urllib.parse.urlencode({'path':selected})
-     parts+=['<div class="panel" id="themearr-current-theme"><h3>Currently Installed Theme</h3>',
+     parts+=['<div class="panel" id="preludarr-current-theme"><h3>Currently Installed Theme</h3>',
              '<p>Installed — theme.mp3 (',f'{size/1048576:.2f}',' MB, last changed ',changed,')</p>',
              ('<p class="muted">'+esc(theme_history.summary(meta))+'</p>' if meta else ''),
              '<audio controls preload="none" style="width:100%" src="',
              esc(url,quote=True),'"></audio>',theme_studio.entry_form(selected,label='Edit current theme in Studio'),'</div>']
     else:
-     parts+=['<div class="panel" id="themearr-current-theme"><h3>Currently Installed Theme</h3>',
+     parts+=['<div class="panel" id="preludarr-current-theme"><h3>Currently Installed Theme</h3>',
              '<p>No theme installed.</p></div>']
     if not fragment_mode:
      parts.append(theme_history.panel(sys.modules[__name__],selected))
@@ -2458,7 +2461,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
      section('upload','Upload custom audio','MP3, OGG, FLAC or WAV — reviewed before install' if manual_enabled else 'Manual installs disabled — enable in Settings',upload,False)
      youtube=['<div class="panel"><h3>Download from YouTube</h3>',
     '<p>Paste one YouTube URL (10-minute maximum). Review before installing.</p>',
-    '<form id="themearr-youtube-form" method="post" action="/review-youtube-theme">',
+    '<form id="preludarr-youtube-form" method="post" action="/review-youtube-theme">',
     '<input type="hidden" name="path" value="',
     esc(selected,quote=True),'">',
     '<input type="url" name="youtube_url" maxlength="2048" '
@@ -2547,7 +2550,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
        else:
 
         themes=list_available_themes(show)
-        parts+=['<section class="panel" id="themearr-smart-themes">',
+        parts+=['<section class="panel" id="preludarr-smart-themes">',
                 '<h3>Available Opening &amp; Ending Themes</h3>',
                 '<p>',str(len(themes)),' available audio versions</p>',animethemes.anime_page_link(show.get('slug')),_match_evidence(selected,row,show,via,evidence)]
         profile,_=theme_profiles.for_title(sys.modules[__name__],selected)
@@ -2560,11 +2563,11 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
           key=str(track.get('slug') or track.get('type') or 'Theme').upper()
           groups.setdefault(key,[]).append(track)
          parts+=['<div class="smart-tools">',
-                 '<input id="themearr-smart-search" type="search" placeholder="Search OP, ED or song name" aria-label="Search themes">',
+                 '<input id="preludarr-smart-search" type="search" placeholder="Search OP, ED or song name" aria-label="Search themes">',
                  '<button type="button" data-smart-filter="all" aria-pressed="true">All</button>',
                  '<button type="button" data-smart-filter="op" aria-pressed="false">Openings</button>',
                  '<button type="button" data-smart-filter="ed" aria-pressed="false">Endings</button>',
-                 '<span id="themearr-smart-count" aria-live="polite"></span></div>']
+                 '<span id="preludarr-smart-count" aria-live="polite"></span></div>']
          for key,variants in groups.items():
           kind='op' if key.startswith('OP') else 'ed'
           titles=list(dict.fromkeys(str(t.get('title') or key) for t in variants))
@@ -2593,7 +2596,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
           parts+=['</details>']
         else:
          parts+=['<p>No audio themes available.</p>']
-        parts.append('\n<style>\n#themearr-smart-themes .smart-tools {\n display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\n}\n#themearr-smart-themes .smart-tools input {\n flex:1 1 220px;min-width:150px;padding:10px\n}\n#themearr-smart-themes .smart-tools button {\n background:#334362;color:white;border:0;\n border-radius:8px;padding:10px;cursor:pointer\n}\n#themearr-smart-themes .smart-tools button[aria-pressed="true"] {\n background:#5176e8\n}\n#themearr-smart-themes details {\n border:1px solid #3a4864;border-radius:10px;\n margin:10px 0;padding:12px\n}\n#themearr-smart-themes details[hidden] {display:none}\n#themearr-smart-themes summary {cursor:pointer;padding:5px}\n#themearr-smart-themes summary small {\n margin-left:10px;color:#c2cce0\n}\n#themearr-smart-themes .smart-version {\n border-top:1px solid #384760;margin-top:12px;padding-top:12px\n}\n</style>\n<script>\n(() => {\n "use strict";\n const root=document.getElementById("themearr-smart-themes");\n if(!root)return;\n const search=root.querySelector("#themearr-smart-search");\n const count=root.querySelector("#themearr-smart-count");\n const groups=[...root.querySelectorAll("details[data-smart-group]")];\n const buttons=[...root.querySelectorAll("[data-smart-filter]")];\n let filter="all";\n\n function update(){\n   const query=search.value.trim().toLowerCase();\n   let shown=0;\n   for(const group of groups){\n     group.hidden=!((\n       filter==="all"||group.dataset.kind===filter\n     ) && group.dataset.search.includes(query));\n     if(!group.hidden)shown++;\n   }\n   count.textContent=`${shown} of ${groups.length} groups`;\n   for(const button of buttons){\n     button.setAttribute(\n       "aria-pressed",\n       String(button.dataset.smartFilter===filter)\n     );\n   }\n }\n\n search.addEventListener("input",update);\n for(const button of buttons){\n   button.addEventListener("click",()=>{\n     filter=button.dataset.smartFilter;\n     update();\n   });\n }\n\n for(const group of groups){\n   group.addEventListener("toggle",()=>{\n     if(!group.open){\n       group.querySelectorAll("audio").forEach(a=>a.pause());\n       return;\n     }\n     for(const audio of group.querySelectorAll("audio[data-src]")){\n       audio.src=audio.dataset.src;\n       audio.removeAttribute("data-src");\n       audio.load();\n     }\n   });\n }\n\n update();\n})();\n</script>\n')
+        parts.append('\n<style>\n#preludarr-smart-themes .smart-tools {\n display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0\n}\n#preludarr-smart-themes .smart-tools input {\n flex:1 1 220px;min-width:150px;padding:10px\n}\n#preludarr-smart-themes .smart-tools button {\n background:#334362;color:white;border:0;\n border-radius:8px;padding:10px;cursor:pointer\n}\n#preludarr-smart-themes .smart-tools button[aria-pressed="true"] {\n background:#5176e8\n}\n#preludarr-smart-themes details {\n border:1px solid #3a4864;border-radius:10px;\n margin:10px 0;padding:12px\n}\n#preludarr-smart-themes details[hidden] {display:none}\n#preludarr-smart-themes summary {cursor:pointer;padding:5px}\n#preludarr-smart-themes summary small {\n margin-left:10px;color:#c2cce0\n}\n#preludarr-smart-themes .smart-version {\n border-top:1px solid #384760;margin-top:12px;padding-top:12px\n}\n</style>\n<script>\n(() => {\n "use strict";\n const root=document.getElementById("preludarr-smart-themes");\n if(!root)return;\n const search=root.querySelector("#preludarr-smart-search");\n const count=root.querySelector("#preludarr-smart-count");\n const groups=[...root.querySelectorAll("details[data-smart-group]")];\n const buttons=[...root.querySelectorAll("[data-smart-filter]")];\n let filter="all";\n\n function update(){\n   const query=search.value.trim().toLowerCase();\n   let shown=0;\n   for(const group of groups){\n     group.hidden=!((\n       filter==="all"||group.dataset.kind===filter\n     ) && group.dataset.search.includes(query));\n     if(!group.hidden)shown++;\n   }\n   count.textContent=`${shown} of ${groups.length} groups`;\n   for(const button of buttons){\n     button.setAttribute(\n       "aria-pressed",\n       String(button.dataset.smartFilter===filter)\n     );\n   }\n }\n\n search.addEventListener("input",update);\n for(const button of buttons){\n   button.addEventListener("click",()=>{\n     filter=button.dataset.smartFilter;\n     update();\n   });\n }\n\n for(const group of groups){\n   group.addEventListener("toggle",()=>{\n     if(!group.open){\n       group.querySelectorAll("audio").forEach(a=>a.pause());\n       return;\n     }\n     for(const audio of group.querySelectorAll("audio[data-src]")){\n       audio.src=audio.dataset.src;\n       audio.removeAttribute("data-src");\n       audio.load();\n     }\n   });\n }\n\n update();\n})();\n</script>\n')
         parts+=['</section>']
       except Exception as e:
        event(row['name'],'error','Theme Browser lookup failed: '+repr(e)[:600])
@@ -2604,13 +2607,13 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
     # V1.9.11: the themes load into a slot that can be reloaded in place (Try again) without reloading the page
     regular=kinds.is_regular(row['library'])
     if query.get('suggest_msg',[''])[0]:parts+=['<p class="notice" role="status">',esc(query.get('suggest_msg',[''])[0][:220]),'</p>']
-    parts+=['<div id="tp-match-slot" aria-live="polite" data-match-url="',esc(match_url,quote=True),'"><section class="panel" id="themearr-match" aria-busy="true"><h3>',
+    parts+=['<div id="tp-match-slot" aria-live="polite" data-match-url="',esc(match_url,quote=True),'"><section class="panel" id="preludarr-match" aria-busy="true"><h3>',
             'Theme suggestions' if regular else 'Available Opening &amp; Ending Themes','</h3>',
             '<p class="muted tp-loading" role="status">',('Looking for theme suggestions (Plex TV Themes, ThemerrDB, YouTube search)…' if regular else 'Looking up themes on AnimeThemes…'),
             ' Everything else on this page is ready to use while this loads.</p></section></div>',
             '<script>(function(){"use strict";const slot=document.getElementById("tp-match-slot");if(!slot)return;const loading=slot.innerHTML;',
             'function run(){for(const o of [...slot.querySelectorAll("script")]){const n=document.createElement("script");n.textContent=o.textContent;o.replaceWith(n)}}',
-            'function fail(msg){slot.innerHTML="";const s=document.createElement("section");s.className="panel";s.id="themearr-match";s.innerHTML="<h3>Available Opening &amp; Ending Themes</h3>";',
+            'function fail(msg){slot.innerHTML="";const s=document.createElement("section");s.className="panel";s.id="preludarr-match";s.innerHTML="<h3>Available Opening &amp; Ending Themes</h3>";',
             'const p=document.createElement("p");p.setAttribute("role","alert");p.textContent="Theme lookup could not finish ("+msg+").";',
             'const b=document.createElement("button");b.type="button";b.dataset.tpRetry="1";b.textContent="Try again";s.append(p,b);slot.append(s)}',
             'function load(){slot.innerHTML=loading;fetch(slot.dataset.matchUrl,{credentials:"same-origin",cache:"no-store"}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.text()})',
@@ -2641,7 +2644,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
      rows=c.execute('SELECT path,name,library,state FROM shows'+clause+' ORDER BY name COLLATE NOCASE LIMIT ? OFFSET ?',args+[per_page,(page-1)*per_page]).fetchall()
     def option(value,label,current):
      return '<option value="'+esc(value,quote=True)+'"'+(' selected' if value==current else '')+'>'+esc(label)+'</option>'
-    parts+=['<form method="get" action="/themes" id="themearr-browser-index">',
+    parts+=['<form method="get" action="/themes" id="preludarr-browser-index">',
             '<input type="search" name="q" maxlength="100" placeholder="Search any series or movie title" aria-label="Search titles" value="',esc(term,quote=True),'">',
             '<select name="library" aria-label="Library">',option('','All libraries',library),*[option(k,kinds.label(k),library) for k in kinds.present(ROOTS)],'</select>',
             '<select name="state" aria-label="Theme status">',option('','Any status',state),option('installed','Installed',state),option('missing','Missing theme',state),'</select>',
@@ -2663,13 +2666,13 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
       params={k:v for k,v in (('q',term),('library',library),('state',state)) if v}
       params['page']=str(number)
       return '<a style="color:#9fc1ff" href="'+esc('/themes?'+urllib.parse.urlencode(params),quote=True)+'">'+label+'</a>'
-     parts+=['<p class="themearr-pager">',
+     parts+=['<p class="preludarr-pager">',
              page_link(page-1,'← Previous') if page>1 else '',
              ' Page ',str(page),' of ',str(pages),' ',
              page_link(page+1,'Next →') if page<pages else '',
              '</p>']
-    parts+=['<style>#themearr-browser-index{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#themearr-browser-index input{flex:1 1 220px;min-width:150px;padding:10px}#themearr-browser-index select,#themearr-browser-index button{padding:10px}.themearr-pager{display:flex;gap:16px;align-items:center}</style>']
-   parts += ['\n\n<style>\n#themearr-youtube-dialog {\n  width: min(700px, calc(100vw - 32px));\n  max-height: 88vh;\n  overflow-y: auto;\n  background: #1c263b;\n  color: #f5f7ff;\n  border: 1px solid #43577d;\n  border-radius: 16px;\n  padding: 24px;\n  box-sizing: border-box;\n  box-shadow: 0 24px 70px #0009;\n  font-family: inherit;\n}\n#themearr-youtube-dialog::backdrop {\n  background: rgba(2, 6, 18, .82);\n  backdrop-filter: blur(5px);\n}\n#themearr-youtube-dialog h2,\n#themearr-youtube-dialog h3 {\n  color: #f5f7ff;\n}\n#themearr-youtube-dialog p {\n  line-height: 1.6;\n}\n#themearr-youtube-dialog audio {\n  width: 100%;\n  margin: 8px 0 16px;\n}\n#themearr-youtube-dialog a {\n  color: #a8c4ff;\n}\n#themearr-youtube-dialog button {\n  border: 0;\n  border-radius: 8px;\n  padding: 11px 17px;\n  margin: 5px 8px 5px 0;\n  background: #4e73ed;\n  color: white;\n  font-weight: 700;\n  cursor: pointer;\n}\n#themearr-youtube-dialog\nform[action="/cancel-youtube-theme"] button {\n  background: #36435e;\n}\n#themearr-youtube-dialog button:disabled {\n  opacity: .5;\n  cursor: wait;\n}\n#themearr-youtube-close {\n  float: right;\n  background: #34415b !important;\n}\n#themearr-youtube-status {\n  margin: 12px 0;\n  padding: 10px 12px;\n  background: #263652;\n  border-radius: 8px;\n}\n#themearr-youtube-status[hidden] {\n  display: none;\n}\n#themearr-youtube-status.is-busy::before {\n  content: "";\n  display: inline-block;\n  width: 13px;\n  height: 13px;\n  border: 2px solid #ffffff50;\n  border-top-color: #ffffff;\n  border-radius: 50%;\n  margin-right: 10px;\n  vertical-align: middle;\n  animation: themearr-yt-spin .8s linear infinite;\n}\n@keyframes themearr-yt-spin {\n  to { transform: rotate(360deg); }\n}\n</style>\n\n\n<style>\n#themearr-smart-install-dialog {width:min(620px,calc(100vw - 28px));max-height:88vh;overflow:auto;color:#f4f7ff;background:#1b263a;border:1px solid #506487;border-radius:14px;padding:22px;box-shadow:0 22px 70px #0009}\n#themearr-smart-install-dialog::backdrop {background:rgba(0,0,0,.72)}\n#themearr-smart-install-dialog h2 {margin-top:0}\n#themearr-smart-install-dialog .si-actions {display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}\n#themearr-smart-install-dialog button {border:0;border-radius:9px;padding:12px 17px;cursor:pointer;font-weight:700;color:white}\n#themearr-smart-install-dialog button.si-cancel {background:#52617c}\n#themearr-smart-install-dialog button.si-confirm {background:#3768ee}\n#themearr-smart-install-dialog button:disabled {opacity:.55;cursor:wait}\n#themearr-smart-install-dialog .si-note {padding:12px;border-radius:8px;background:#2b3850;margin:12px 0}\n#themearr-smart-install-dialog .si-status {min-height:24px;margin:10px 0;overflow-wrap:anywhere}\n#themearr-smart-install-dialog .si-status[aria-busy="true"]:before {content:"◌ ";display:inline-block;animation:si-spin 1s linear infinite}\n@keyframes si-spin {to{transform:rotate(360deg)}}\n</style>\n<dialog id="themearr-smart-install-dialog" aria-labelledby="si-title">\n <h2 id="si-title">Review Theme Installation</h2>\n <p id="si-track"></p>\n <p id="si-destination">Destination: theme.mp3</p>\n <audio id="si-preview" controls preload="none" hidden style="width:100%"></audio>\n <p id="si-note" class="si-note"></p>\n <p id="si-status" class="si-status" role="status" aria-live="polite"></p>\n <div class="si-actions">\n  <button id="si-cancel" type="button" class="si-cancel">Cancel / Go Back</button>\n  <button id="si-confirm" type="button" class="si-confirm" disabled>Confirm &amp; Install</button>\n </div>\n</dialog>\n<script>\n(() => {\n "use strict";\n const dialog=document.getElementById("themearr-smart-install-dialog");\n if (!dialog || typeof dialog.showModal!=="function") return;\n const trackLabel=dialog.querySelector("#si-track");\n const note=dialog.querySelector("#si-note");\n const preview=dialog.querySelector("#si-preview");\n const status=dialog.querySelector("#si-status");\n const cancel=dialog.querySelector("#si-cancel");\n const confirm=dialog.querySelector("#si-confirm");\n let pending=null, busy=false, finished=false, selectedPath="";\n function message(value,loading=false){status.textContent=value;status.setAttribute("aria-busy",String(loading));}\n function reset(){pending=null;busy=false;finished=false;selectedPath="";confirm.disabled=true;confirm.hidden=false;confirm.textContent="Confirm & Install";cancel.hidden=false;cancel.disabled=false;note.textContent="";preview.pause();preview.removeAttribute("src");preview.hidden=true;message("");}\n dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});\n dialog.addEventListener("close",()=>{preview.pause();if(finished)window.location.reload();});\n cancel.addEventListener("click",()=>{if(!busy)dialog.close();});\n document.addEventListener("submit",async event=>{\n   const form=event.target;\n   if (!(form instanceof HTMLFormElement) || form.getAttribute("action")!=="/install-theme" || busy || dialog.open) return;\n   event.preventDefault();\n   reset();\n   selectedPath=new FormData(form).get("path")||"";\n   const group=form.closest("details[data-smart-group]");\n   const groupTitle=group?.querySelector("summary strong")?.textContent || form.closest(".panel")?.querySelector("h3")?.textContent || "AnimeThemes track";\n   const variant=form.closest(".smart-version")?.querySelector("p")?.textContent || "";\n   trackLabel.textContent=[groupTitle,variant].filter(Boolean).join(" — ");\n   const player=form.closest(".smart-version,.panel")?.querySelector("audio");\n   const audioSource=player?.getAttribute("src") || player?.getAttribute("data-src");\n   if(audioSource){\n     const audioURL=new URL(audioSource,location.href);\n     if(audioURL.protocol==="https:" && ["a.animethemes.moe","v.animethemes.moe"].includes(audioURL.hostname)){\n       preview.src=audioURL.href;preview.hidden=false;\n     }\n   }\n   dialog.showModal();busy=true;cancel.disabled=true;\n   message("Checking this theme and its destination…",true);\n   try {\n     const response=await fetch("/install-theme",{method:"POST",body:new URLSearchParams(new FormData(form)),credentials:"same-origin",redirect:"follow"});\n     if(!response.ok)throw Error((await response.text()).slice(0,200));\n     const page=new DOMParser().parseFromString(await response.text(),"text/html");\n     const approval=page.querySelector(\'form[action="/confirm-theme"]\');\n     if(!approval || !approval.querySelector(\'input[name="token"]\'))throw Error("Confirmation unavailable. Your session may have expired.");\n     pending=new URLSearchParams(new FormData(approval));\n     if(pending.get("path")!==selectedPath)throw Error("The reviewed destination did not match.");\n     note.textContent=page.body.textContent.includes("Existing theme detected") ? "Existing theme.mp3 detected. Confirming will replace it." : "No existing theme.mp3 detected. Confirm to install.";\n     message("Review the selected theme, then confirm or cancel.");\n     confirm.disabled=false;\n   } catch(error){message("Review failed: "+String(error.message||error));}\n   finally {busy=false;cancel.disabled=false;}\n });\n confirm.addEventListener("click",async()=>{\n   if(finished){dialog.close();return;}\n   if(busy || !pending)return;\n   busy=true;confirm.disabled=true;cancel.disabled=true;\n   message("Downloading, verifying and installing audio…",true);\n   try {\n     const response=await fetch("/confirm-theme",{\n     method:"POST",body:pending,credentials:"same-origin",redirect:"follow",\n     headers:{"X-Themearr-Progress":"v2","Accept":"application/x-ndjson"}\n   });\n   if(!response.ok)throw Error((await response.text()).slice(0,200));\n   const type=(response.headers.get("content-type")||"").toLowerCase();\n   if(type.includes("application/x-ndjson")){\n     if(!response.body)throw Error("Install status stream unavailable; refresh to check installed theme before retrying.");\n     const reader=response.body.getReader();\n     const decoder=new TextDecoder();\n     let buffer="",completed=false,bytes=0;\n     function onLine(line){\n       if(!line.trim())return;\n       if(line.length>4096)throw Error("Install status response too large");\n       const event=JSON.parse(line);\n       if(!event || typeof event.phase!=="string" || typeof event.message!=="string")\n         throw Error("Invalid install status response");\n       if(event.phase==="error")throw Error(event.message);\n       if(event.phase==="complete")completed=true;\n       message(event.message,event.phase!=="complete");\n     }\n     while(true){\n       const chunk=await reader.read();\n       if(chunk.done)break;\n       bytes+=chunk.value.byteLength;\n       if(bytes>65536)throw Error("Install status response exceeds limit");\n       buffer+=decoder.decode(chunk.value,{stream:true});\n       if(buffer.length>65536)throw Error("Install status response exceeds limit");\n       let newline;\n       while((newline=buffer.indexOf("\\n"))!==-1){\n         const line=buffer.slice(0,newline);buffer=buffer.slice(newline+1);\n         onLine(line);\n       }\n     }\n     buffer+=decoder.decode();\n     if(buffer.trim())onLine(buffer);\n     if(!completed)throw Error("Installation result not confirmed; refresh Theme Browser before retrying.");\n   }else{\n     // Compatibility if a previously deployed server ignores streamed progress.\n     const destination=new URL(response.url,location.href);\n     if(destination.origin!==location.origin || destination.pathname!=="/themes" ||\n        destination.searchParams.get("installed")!=="1" ||\n        destination.searchParams.get("path")!==selectedPath)\n       throw Error("Installation result not confirmed; refresh Theme Browser before retrying.");\n   }\n   finished=true;pending=null;\n     note.textContent="theme.mp3 was installed successfully.";\n     message("Installation complete. Refresh Theme Browser to view the updated player.");\n     confirm.textContent="Done — Refresh Browser";\n     confirm.disabled=false;cancel.hidden=true;\n   } catch(error){pending=null;message("Installation not confirmed: "+String(error.message||error)+" Close and reopen to review again.");}\n   finally{busy=false;cancel.disabled=false;}\n });\n})();\n</script>\n\n<dialog id="themearr-youtube-dialog"\n        aria-label="Download and install YouTube theme">\n  <button id="themearr-youtube-close" type="button"\n          aria-label="Close popup">✕</button>\n  <div id="themearr-youtube-status" role="status"\n       aria-live="polite" hidden></div>\n  <div id="themearr-youtube-modal-content"></div>\n</dialog>\n\n<script>\n(() => {\n  "use strict";\n\n  const form = document.getElementById("themearr-youtube-form");\n  const dialog = document.getElementById("themearr-youtube-dialog");\n\n  if (!form || !dialog) return;\n\n  const content = document.getElementById(\n    "themearr-youtube-modal-content"\n  );\n  const status = document.getElementById(\n    "themearr-youtube-status"\n  );\n  const closeButton = document.getElementById(\n    "themearr-youtube-close"\n  );\n\n  let busy = false;\n  let token = null;\n\n  function setStatus(message, loading = false) {\n    status.hidden = !message;\n    status.textContent = message;\n    status.classList.toggle("is-busy", loading);\n  }\n\n  function setBusy(value) {\n    busy = value;\n    closeButton.disabled = value;\n\n    for (const button of content.querySelectorAll("button")) {\n      button.disabled = value;\n    }\n  }\n\n  async function post(url, parameters) {\n    const response = await fetch(url, {\n      method: "POST",\n      credentials: "same-origin",\n      cache: "no-store",\n      headers: {\n        "Content-Type":\n          "application/x-www-form-urlencoded;charset=UTF-8"\n      },\n      body: parameters.toString()\n    });\n\n    return {\n      ok: response.ok,\n      status: response.status,\n      body: await response.text()\n    };\n  }\n\n  function show() {\n    if (!dialog.open) dialog.showModal();\n  }\n\n  function showError(message) {\n    setStatus("Error: " + message, false);\n  }\n\n  async function refreshInstalledTheme() {\n    try {\n      const response = await fetch(\n        window.location.pathname + window.location.search,\n        { credentials: "same-origin", cache: "no-store" }\n      );\n\n      if (!response.ok) return;\n\n      const documentCopy = new DOMParser().parseFromString(\n        await response.text(), "text/html"\n      );\n\n      const replacement = documentCopy.getElementById(\n        "themearr-current-theme"\n      );\n      const existing = document.getElementById(\n        "themearr-current-theme"\n      );\n\n      if (replacement && existing) {\n        existing.replaceWith(\n          document.importNode(replacement, true)\n        );\n      }\n    } catch (error) {\n      setStatus(\n        "Installed successfully. Refresh the page to see the updated player."\n      );\n    }\n  }\n\n\n  function playlistVideoUrl(raw) {\n    let url;\n\n    try {\n      url = new URL(raw);\n    } catch {\n      return undefined;\n    }\n\n    const host = url.hostname.toLowerCase();\n\n    const allowed = [\n      "youtube.com",\n      "www.youtube.com",\n      "m.youtube.com",\n      "music.youtube.com",\n      "youtu.be"\n    ];\n\n    if (!allowed.includes(host)) {\n      return undefined;\n    }\n\n    const playlist =\n      url.searchParams.has("list") ||\n      url.searchParams.has("start_radio") ||\n      url.pathname === "/playlist";\n\n    if (!playlist) {\n      return undefined;\n    }\n\n    let id = url.searchParams.get("v");\n\n    if (host === "youtu.be" && !id) {\n      id = url.pathname.slice(1).split("/")[0];\n    }\n\n    if (/^[A-Za-z0-9_-]{11}$/.test(id || "")) {\n      return "https://www.youtube.com/watch?v=" + id;\n    }\n\n    return null;\n  }\n\n  function showPlaylistHelp(videoUrl) {\n    token = null;\n    content.replaceChildren();\n    show();\n    setStatus("");\n\n    const heading = document.createElement("h2");\n    heading.textContent = "You pasted a YouTube playlist link";\n    content.append(heading);\n\n    const explanation = document.createElement("p");\n    explanation.textContent =\n      "This link includes a YouTube Mix or playlist. " +\n      "Preludarr downloads one video at a time, " +\n      "not an entire playlist.";\n    content.append(explanation);\n\n    if (videoUrl) {\n      const guidance = document.createElement("p");\n      guidance.textContent =\n        "Good news! Your link contains a specific video. " +\n        "Use this video-only link instead:";\n      content.append(guidance);\n\n      const link = document.createElement("p");\n      link.textContent = videoUrl;\n      link.style.cssText =\n        "padding:12px;background:#10192c;" +\n        "border-radius:8px;overflow-wrap:anywhere;" +\n        "color:#a8c4ff";\n      content.append(link);\n\n      const useButton = document.createElement("button");\n      useButton.type = "button";\n      useButton.textContent = "Use This Video & Download";\n\n      useButton.addEventListener("click", () => {\n        const input = form.querySelector(\n          \'input[name="youtube_url"]\'\n        );\n\n        if (!input) return;\n\n        input.value = videoUrl;\n        dialog.close();\n        form.requestSubmit();\n      });\n\n      content.append(useButton);\n    } else {\n      const guidance = document.createElement("p");\n      guidance.textContent =\n        "To download one video: open the playlist on YouTube, " +\n        "select the specific video you want, click Share, " +\n        "then Copy link. Paste that individual video link " +\n        "into Preludarr.";\n      content.append(guidance);\n    }\n\n    const tip = document.createElement("p");\n    tip.textContent =\n      "Tip: A regular video link looks like " +\n      "youtube.com/watch?v=VIDEO_ID. " +\n      "Playlist links often include list= or start_radio=.";\n    tip.style.color = "#b8c5dd";\n    content.append(tip);\n\n    const backButton = document.createElement("button");\n    backButton.type = "button";\n    backButton.textContent = "Back to URL Field";\n    backButton.style.background = "#36435e";\n\n    backButton.addEventListener("click", () => {\n      dialog.close();\n      const input = form.querySelector(\n        \'input[name="youtube_url"]\'\n      );\n      if (input) input.focus();\n    });\n\n    content.append(backButton);\n  }\n\n  form.addEventListener("submit", async (event) => {\n    event.preventDefault();\n\n    if (busy) return;\n\n    const input = form.querySelector(\n      \'input[name="youtube_url"]\'\n    );\n\n    if (input) {\n      const corrected = playlistVideoUrl(input.value);\n\n      if (corrected !== undefined) {\n        showPlaylistHelp(corrected);\n        return;\n      }\n    }\n\n    token = null;\n    content.replaceChildren();\n    show();\n    setStatus("Downloading and preparing YouTube audio…", true);\n    setBusy(true);\n\n    try {\n      const result = await post(\n        form.action,\n        new URLSearchParams(new FormData(form))\n      );\n\n      if (!result.ok) {\n        throw new Error(result.body.slice(0, 350));\n      }\n\n      const review = new DOMParser().parseFromString(\n        result.body, "text/html"\n      );\n\n      const reviewMain = review.querySelector("main");\n      const confirmation = review.querySelector(\n        \'form[action="/confirm-youtube-theme"] input[name="token"]\'\n      );\n\n      if (!reviewMain || !confirmation ||\n          !/^[A-Za-z0-9_-]{20,128}$/.test(confirmation.value)) {\n        throw new Error(\n          "Review response was invalid. Sign in again if necessary."\n        );\n      }\n\n      token = confirmation.value;\n\n      const children = Array.from(reviewMain.childNodes)\n        .map(node => document.importNode(node, true));\n\n      content.replaceChildren(...children);\n\n      const message = document.createElement("p");\n      message.textContent =\n        "Convert this audio to MP3 and install it as theme.mp3?";\n\n      const confirmForm = content.querySelector(\n        \'form[action="/confirm-youtube-theme"]\'\n      );\n\n      if (confirmForm) {\n        confirmForm.before(message);\n\n        const button = confirmForm.querySelector("button");\n        if (button) button.textContent = "Confirm & Install (MP3)";\n      }\n\n      setStatus("");\n\n    } catch (error) {\n      showError(error.message || "YouTube download failed.");\n    } finally {\n      setBusy(false);\n    }\n  });\n\n  async function cancelReview() {\n    if (busy) return;\n\n    if (!token) {\n      dialog.close();\n      return;\n    }\n\n    setBusy(true);\n    setStatus("Canceling and discarding downloaded audio…", true);\n\n    try {\n      const result = await post(\n        "/cancel-youtube-theme",\n        new URLSearchParams({ token })\n      );\n\n      if (!result.ok) {\n        throw new Error(result.body.slice(0, 250));\n      }\n\n      token = null;\n      setStatus("");\n      dialog.close();\n\n    } catch (error) {\n      showError(error.message || "Cancellation failed.");\n    } finally {\n      setBusy(false);\n    }\n  }\n\n  dialog.addEventListener("submit", async (event) => {\n    const submitted = event.target;\n\n    if (!(submitted instanceof HTMLFormElement)) return;\n\n    const path = new URL(\n      submitted.action, window.location.href\n    ).pathname;\n\n    if (path === "/cancel-youtube-theme") {\n      event.preventDefault();\n      await cancelReview();\n      return;\n    }\n\n    if (path !== "/confirm-youtube-theme") return;\n\n    event.preventDefault();\n\n    if (busy || !token) return;\n\n    setBusy(true);\n    setStatus(\n      "Converting audio to MP3 and installing your theme…",\n      true\n    );\n\n    try {\n      const result = await post(\n        submitted.action,\n        new URLSearchParams(new FormData(submitted))\n      );\n\n      if (!result.ok) {\n        throw new Error(result.body.slice(0, 300));\n      }\n\n      token = null;\n\n      const heading = document.createElement("h2");\n      heading.textContent = "Theme Installed Successfully!";\n\n      const description = document.createElement("p");\n      description.textContent =\n        "Your YouTube theme was converted to MP3 and installed.";\n\n      const finish = document.createElement("button");\n      finish.type = "button";\n      finish.textContent = "Done";\n      finish.addEventListener("click", () => dialog.close());\n\n      content.replaceChildren(heading, description, finish);\n\n      setStatus("Installation complete.", false);\n\n      await refreshInstalledTheme();\n\n    } catch (error) {\n      showError(error.message || "Installation failed.");\n    } finally {\n      setBusy(false);\n    }\n  });\n\n  closeButton.addEventListener("click", cancelReview);\n\n  dialog.addEventListener("cancel", (event) => {\n    if (busy || token) {\n      event.preventDefault();\n    }\n  });\n})();\n</script>\n\n']
+    parts+=['<style>#preludarr-browser-index{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#preludarr-browser-index input{flex:1 1 220px;min-width:150px;padding:10px}#preludarr-browser-index select,#preludarr-browser-index button{padding:10px}.preludarr-pager{display:flex;gap:16px;align-items:center}</style>']
+   parts += ['\n\n<style>\n#preludarr-youtube-dialog {\n  width: min(700px, calc(100vw - 32px));\n  max-height: 88vh;\n  overflow-y: auto;\n  background: #1c263b;\n  color: #f5f7ff;\n  border: 1px solid #43577d;\n  border-radius: 16px;\n  padding: 24px;\n  box-sizing: border-box;\n  box-shadow: 0 24px 70px #0009;\n  font-family: inherit;\n}\n#preludarr-youtube-dialog::backdrop {\n  background: rgba(2, 6, 18, .82);\n  backdrop-filter: blur(5px);\n}\n#preludarr-youtube-dialog h2,\n#preludarr-youtube-dialog h3 {\n  color: #f5f7ff;\n}\n#preludarr-youtube-dialog p {\n  line-height: 1.6;\n}\n#preludarr-youtube-dialog audio {\n  width: 100%;\n  margin: 8px 0 16px;\n}\n#preludarr-youtube-dialog a {\n  color: #a8c4ff;\n}\n#preludarr-youtube-dialog button {\n  border: 0;\n  border-radius: 8px;\n  padding: 11px 17px;\n  margin: 5px 8px 5px 0;\n  background: #4e73ed;\n  color: white;\n  font-weight: 700;\n  cursor: pointer;\n}\n#preludarr-youtube-dialog\nform[action="/cancel-youtube-theme"] button {\n  background: #36435e;\n}\n#preludarr-youtube-dialog button:disabled {\n  opacity: .5;\n  cursor: wait;\n}\n#preludarr-youtube-close {\n  float: right;\n  background: #34415b !important;\n}\n#preludarr-youtube-status {\n  margin: 12px 0;\n  padding: 10px 12px;\n  background: #263652;\n  border-radius: 8px;\n}\n#preludarr-youtube-status[hidden] {\n  display: none;\n}\n#preludarr-youtube-status.is-busy::before {\n  content: "";\n  display: inline-block;\n  width: 13px;\n  height: 13px;\n  border: 2px solid #ffffff50;\n  border-top-color: #ffffff;\n  border-radius: 50%;\n  margin-right: 10px;\n  vertical-align: middle;\n  animation: preludarr-yt-spin .8s linear infinite;\n}\n@keyframes preludarr-yt-spin {\n  to { transform: rotate(360deg); }\n}\n</style>\n\n\n<style>\n#preludarr-smart-install-dialog {width:min(620px,calc(100vw - 28px));max-height:88vh;overflow:auto;color:#f4f7ff;background:#1b263a;border:1px solid #506487;border-radius:14px;padding:22px;box-shadow:0 22px 70px #0009}\n#preludarr-smart-install-dialog::backdrop {background:rgba(0,0,0,.72)}\n#preludarr-smart-install-dialog h2 {margin-top:0}\n#preludarr-smart-install-dialog .si-actions {display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}\n#preludarr-smart-install-dialog button {border:0;border-radius:9px;padding:12px 17px;cursor:pointer;font-weight:700;color:white}\n#preludarr-smart-install-dialog button.si-cancel {background:#52617c}\n#preludarr-smart-install-dialog button.si-confirm {background:#3768ee}\n#preludarr-smart-install-dialog button:disabled {opacity:.55;cursor:wait}\n#preludarr-smart-install-dialog .si-note {padding:12px;border-radius:8px;background:#2b3850;margin:12px 0}\n#preludarr-smart-install-dialog .si-status {min-height:24px;margin:10px 0;overflow-wrap:anywhere}\n#preludarr-smart-install-dialog .si-status[aria-busy="true"]:before {content:"◌ ";display:inline-block;animation:si-spin 1s linear infinite}\n@keyframes si-spin {to{transform:rotate(360deg)}}\n</style>\n<dialog id="preludarr-smart-install-dialog" aria-labelledby="si-title">\n <h2 id="si-title">Review Theme Installation</h2>\n <p id="si-track"></p>\n <p id="si-destination">Destination: theme.mp3</p>\n <audio id="si-preview" controls preload="none" hidden style="width:100%"></audio>\n <p id="si-note" class="si-note"></p>\n <p id="si-status" class="si-status" role="status" aria-live="polite"></p>\n <div class="si-actions">\n  <button id="si-cancel" type="button" class="si-cancel">Cancel / Go Back</button>\n  <button id="si-confirm" type="button" class="si-confirm" disabled>Confirm &amp; Install</button>\n </div>\n</dialog>\n<script>\n(() => {\n "use strict";\n const dialog=document.getElementById("preludarr-smart-install-dialog");\n if (!dialog || typeof dialog.showModal!=="function") return;\n const trackLabel=dialog.querySelector("#si-track");\n const note=dialog.querySelector("#si-note");\n const preview=dialog.querySelector("#si-preview");\n const status=dialog.querySelector("#si-status");\n const cancel=dialog.querySelector("#si-cancel");\n const confirm=dialog.querySelector("#si-confirm");\n let pending=null, busy=false, finished=false, selectedPath="";\n function message(value,loading=false){status.textContent=value;status.setAttribute("aria-busy",String(loading));}\n function reset(){pending=null;busy=false;finished=false;selectedPath="";confirm.disabled=true;confirm.hidden=false;confirm.textContent="Confirm & Install";cancel.hidden=false;cancel.disabled=false;note.textContent="";preview.pause();preview.removeAttribute("src");preview.hidden=true;message("");}\n dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});\n dialog.addEventListener("close",()=>{preview.pause();if(finished)window.location.reload();});\n cancel.addEventListener("click",()=>{if(!busy)dialog.close();});\n document.addEventListener("submit",async event=>{\n   const form=event.target;\n   if (!(form instanceof HTMLFormElement) || form.getAttribute("action")!=="/install-theme" || busy || dialog.open) return;\n   event.preventDefault();\n   reset();\n   selectedPath=new FormData(form).get("path")||"";\n   const group=form.closest("details[data-smart-group]");\n   const groupTitle=group?.querySelector("summary strong")?.textContent || form.closest(".panel")?.querySelector("h3")?.textContent || "AnimeThemes track";\n   const variant=form.closest(".smart-version")?.querySelector("p")?.textContent || "";\n   trackLabel.textContent=[groupTitle,variant].filter(Boolean).join(" — ");\n   const player=form.closest(".smart-version,.panel")?.querySelector("audio");\n   const audioSource=player?.getAttribute("src") || player?.getAttribute("data-src");\n   if(audioSource){\n     const audioURL=new URL(audioSource,location.href);\n     if(audioURL.protocol==="https:" && ["a.animethemes.moe","v.animethemes.moe"].includes(audioURL.hostname)){\n       preview.src=audioURL.href;preview.hidden=false;\n     }\n   }\n   dialog.showModal();busy=true;cancel.disabled=true;\n   message("Checking this theme and its destination…",true);\n   try {\n     const response=await fetch("/install-theme",{method:"POST",body:new URLSearchParams(new FormData(form)),credentials:"same-origin",redirect:"follow"});\n     if(!response.ok)throw Error((await response.text()).slice(0,200));\n     const page=new DOMParser().parseFromString(await response.text(),"text/html");\n     const approval=page.querySelector(\'form[action="/confirm-theme"]\');\n     if(!approval || !approval.querySelector(\'input[name="token"]\'))throw Error("Confirmation unavailable. Your session may have expired.");\n     pending=new URLSearchParams(new FormData(approval));\n     if(pending.get("path")!==selectedPath)throw Error("The reviewed destination did not match.");\n     note.textContent=page.body.textContent.includes("Existing theme detected") ? "Existing theme.mp3 detected. Confirming will replace it." : "No existing theme.mp3 detected. Confirm to install.";\n     message("Review the selected theme, then confirm or cancel.");\n     confirm.disabled=false;\n   } catch(error){message("Review failed: "+String(error.message||error));}\n   finally {busy=false;cancel.disabled=false;}\n });\n confirm.addEventListener("click",async()=>{\n   if(finished){dialog.close();return;}\n   if(busy || !pending)return;\n   busy=true;confirm.disabled=true;cancel.disabled=true;\n   message("Downloading, verifying and installing audio…",true);\n   try {\n     const response=await fetch("/confirm-theme",{\n     method:"POST",body:pending,credentials:"same-origin",redirect:"follow",\n     headers:{"X-Preludarr-Progress":"v2","Accept":"application/x-ndjson"}\n   });\n   if(!response.ok)throw Error((await response.text()).slice(0,200));\n   const type=(response.headers.get("content-type")||"").toLowerCase();\n   if(type.includes("application/x-ndjson")){\n     if(!response.body)throw Error("Install status stream unavailable; refresh to check installed theme before retrying.");\n     const reader=response.body.getReader();\n     const decoder=new TextDecoder();\n     let buffer="",completed=false,bytes=0;\n     function onLine(line){\n       if(!line.trim())return;\n       if(line.length>4096)throw Error("Install status response too large");\n       const event=JSON.parse(line);\n       if(!event || typeof event.phase!=="string" || typeof event.message!=="string")\n         throw Error("Invalid install status response");\n       if(event.phase==="error")throw Error(event.message);\n       if(event.phase==="complete")completed=true;\n       message(event.message,event.phase!=="complete");\n     }\n     while(true){\n       const chunk=await reader.read();\n       if(chunk.done)break;\n       bytes+=chunk.value.byteLength;\n       if(bytes>65536)throw Error("Install status response exceeds limit");\n       buffer+=decoder.decode(chunk.value,{stream:true});\n       if(buffer.length>65536)throw Error("Install status response exceeds limit");\n       let newline;\n       while((newline=buffer.indexOf("\\n"))!==-1){\n         const line=buffer.slice(0,newline);buffer=buffer.slice(newline+1);\n         onLine(line);\n       }\n     }\n     buffer+=decoder.decode();\n     if(buffer.trim())onLine(buffer);\n     if(!completed)throw Error("Installation result not confirmed; refresh Theme Browser before retrying.");\n   }else{\n     // Compatibility if a previously deployed server ignores streamed progress.\n     const destination=new URL(response.url,location.href);\n     if(destination.origin!==location.origin || destination.pathname!=="/themes" ||\n        destination.searchParams.get("installed")!=="1" ||\n        destination.searchParams.get("path")!==selectedPath)\n       throw Error("Installation result not confirmed; refresh Theme Browser before retrying.");\n   }\n   finished=true;pending=null;\n     note.textContent="theme.mp3 was installed successfully.";\n     message("Installation complete. Refresh Theme Browser to view the updated player.");\n     confirm.textContent="Done — Refresh Browser";\n     confirm.disabled=false;cancel.hidden=true;\n   } catch(error){pending=null;message("Installation not confirmed: "+String(error.message||error)+" Close and reopen to review again.");}\n   finally{busy=false;cancel.disabled=false;}\n });\n})();\n</script>\n\n<dialog id="preludarr-youtube-dialog"\n        aria-label="Download and install YouTube theme">\n  <button id="preludarr-youtube-close" type="button"\n          aria-label="Close popup">✕</button>\n  <div id="preludarr-youtube-status" role="status"\n       aria-live="polite" hidden></div>\n  <div id="preludarr-youtube-modal-content"></div>\n</dialog>\n\n<script>\n(() => {\n  "use strict";\n\n  const form = document.getElementById("preludarr-youtube-form");\n  const dialog = document.getElementById("preludarr-youtube-dialog");\n\n  if (!form || !dialog) return;\n\n  const content = document.getElementById(\n    "preludarr-youtube-modal-content"\n  );\n  const status = document.getElementById(\n    "preludarr-youtube-status"\n  );\n  const closeButton = document.getElementById(\n    "preludarr-youtube-close"\n  );\n\n  let busy = false;\n  let token = null;\n\n  function setStatus(message, loading = false) {\n    status.hidden = !message;\n    status.textContent = message;\n    status.classList.toggle("is-busy", loading);\n  }\n\n  function setBusy(value) {\n    busy = value;\n    closeButton.disabled = value;\n\n    for (const button of content.querySelectorAll("button")) {\n      button.disabled = value;\n    }\n  }\n\n  async function post(url, parameters) {\n    const response = await fetch(url, {\n      method: "POST",\n      credentials: "same-origin",\n      cache: "no-store",\n      headers: {\n        "Content-Type":\n          "application/x-www-form-urlencoded;charset=UTF-8"\n      },\n      body: parameters.toString()\n    });\n\n    return {\n      ok: response.ok,\n      status: response.status,\n      body: await response.text()\n    };\n  }\n\n  function show() {\n    if (!dialog.open) dialog.showModal();\n  }\n\n  function showError(message) {\n    setStatus("Error: " + message, false);\n  }\n\n  async function refreshInstalledTheme() {\n    try {\n      const response = await fetch(\n        window.location.pathname + window.location.search,\n        { credentials: "same-origin", cache: "no-store" }\n      );\n\n      if (!response.ok) return;\n\n      const documentCopy = new DOMParser().parseFromString(\n        await response.text(), "text/html"\n      );\n\n      const replacement = documentCopy.getElementById(\n        "preludarr-current-theme"\n      );\n      const existing = document.getElementById(\n        "preludarr-current-theme"\n      );\n\n      if (replacement && existing) {\n        existing.replaceWith(\n          document.importNode(replacement, true)\n        );\n      }\n    } catch (error) {\n      setStatus(\n        "Installed successfully. Refresh the page to see the updated player."\n      );\n    }\n  }\n\n\n  function playlistVideoUrl(raw) {\n    let url;\n\n    try {\n      url = new URL(raw);\n    } catch {\n      return undefined;\n    }\n\n    const host = url.hostname.toLowerCase();\n\n    const allowed = [\n      "youtube.com",\n      "www.youtube.com",\n      "m.youtube.com",\n      "music.youtube.com",\n      "youtu.be"\n    ];\n\n    if (!allowed.includes(host)) {\n      return undefined;\n    }\n\n    const playlist =\n      url.searchParams.has("list") ||\n      url.searchParams.has("start_radio") ||\n      url.pathname === "/playlist";\n\n    if (!playlist) {\n      return undefined;\n    }\n\n    let id = url.searchParams.get("v");\n\n    if (host === "youtu.be" && !id) {\n      id = url.pathname.slice(1).split("/")[0];\n    }\n\n    if (/^[A-Za-z0-9_-]{11}$/.test(id || "")) {\n      return "https://www.youtube.com/watch?v=" + id;\n    }\n\n    return null;\n  }\n\n  function showPlaylistHelp(videoUrl) {\n    token = null;\n    content.replaceChildren();\n    show();\n    setStatus("");\n\n    const heading = document.createElement("h2");\n    heading.textContent = "You pasted a YouTube playlist link";\n    content.append(heading);\n\n    const explanation = document.createElement("p");\n    explanation.textContent =\n      "This link includes a YouTube Mix or playlist. " +\n      "Preludarr downloads one video at a time, " +\n      "not an entire playlist.";\n    content.append(explanation);\n\n    if (videoUrl) {\n      const guidance = document.createElement("p");\n      guidance.textContent =\n        "Good news! Your link contains a specific video. " +\n        "Use this video-only link instead:";\n      content.append(guidance);\n\n      const link = document.createElement("p");\n      link.textContent = videoUrl;\n      link.style.cssText =\n        "padding:12px;background:#10192c;" +\n        "border-radius:8px;overflow-wrap:anywhere;" +\n        "color:#a8c4ff";\n      content.append(link);\n\n      const useButton = document.createElement("button");\n      useButton.type = "button";\n      useButton.textContent = "Use This Video & Download";\n\n      useButton.addEventListener("click", () => {\n        const input = form.querySelector(\n          \'input[name="youtube_url"]\'\n        );\n\n        if (!input) return;\n\n        input.value = videoUrl;\n        dialog.close();\n        form.requestSubmit();\n      });\n\n      content.append(useButton);\n    } else {\n      const guidance = document.createElement("p");\n      guidance.textContent =\n        "To download one video: open the playlist on YouTube, " +\n        "select the specific video you want, click Share, " +\n        "then Copy link. Paste that individual video link " +\n        "into Preludarr.";\n      content.append(guidance);\n    }\n\n    const tip = document.createElement("p");\n    tip.textContent =\n      "Tip: A regular video link looks like " +\n      "youtube.com/watch?v=VIDEO_ID. " +\n      "Playlist links often include list= or start_radio=.";\n    tip.style.color = "#b8c5dd";\n    content.append(tip);\n\n    const backButton = document.createElement("button");\n    backButton.type = "button";\n    backButton.textContent = "Back to URL Field";\n    backButton.style.background = "#36435e";\n\n    backButton.addEventListener("click", () => {\n      dialog.close();\n      const input = form.querySelector(\n        \'input[name="youtube_url"]\'\n      );\n      if (input) input.focus();\n    });\n\n    content.append(backButton);\n  }\n\n  form.addEventListener("submit", async (event) => {\n    event.preventDefault();\n\n    if (busy) return;\n\n    const input = form.querySelector(\n      \'input[name="youtube_url"]\'\n    );\n\n    if (input) {\n      const corrected = playlistVideoUrl(input.value);\n\n      if (corrected !== undefined) {\n        showPlaylistHelp(corrected);\n        return;\n      }\n    }\n\n    token = null;\n    content.replaceChildren();\n    show();\n    setStatus("Downloading and preparing YouTube audio…", true);\n    setBusy(true);\n\n    try {\n      const result = await post(\n        form.action,\n        new URLSearchParams(new FormData(form))\n      );\n\n      if (!result.ok) {\n        throw new Error(result.body.slice(0, 350));\n      }\n\n      const review = new DOMParser().parseFromString(\n        result.body, "text/html"\n      );\n\n      const reviewMain = review.querySelector("main");\n      const confirmation = review.querySelector(\n        \'form[action="/confirm-youtube-theme"] input[name="token"]\'\n      );\n\n      if (!reviewMain || !confirmation ||\n          !/^[A-Za-z0-9_-]{20,128}$/.test(confirmation.value)) {\n        throw new Error(\n          "Review response was invalid. Sign in again if necessary."\n        );\n      }\n\n      token = confirmation.value;\n\n      const children = Array.from(reviewMain.childNodes)\n        .map(node => document.importNode(node, true));\n\n      content.replaceChildren(...children);\n\n      const message = document.createElement("p");\n      message.textContent =\n        "Convert this audio to MP3 and install it as theme.mp3?";\n\n      const confirmForm = content.querySelector(\n        \'form[action="/confirm-youtube-theme"]\'\n      );\n\n      if (confirmForm) {\n        confirmForm.before(message);\n\n        const button = confirmForm.querySelector("button");\n        if (button) button.textContent = "Confirm & Install (MP3)";\n      }\n\n      setStatus("");\n\n    } catch (error) {\n      showError(error.message || "YouTube download failed.");\n    } finally {\n      setBusy(false);\n    }\n  });\n\n  async function cancelReview() {\n    if (busy) return;\n\n    if (!token) {\n      dialog.close();\n      return;\n    }\n\n    setBusy(true);\n    setStatus("Canceling and discarding downloaded audio…", true);\n\n    try {\n      const result = await post(\n        "/cancel-youtube-theme",\n        new URLSearchParams({ token })\n      );\n\n      if (!result.ok) {\n        throw new Error(result.body.slice(0, 250));\n      }\n\n      token = null;\n      setStatus("");\n      dialog.close();\n\n    } catch (error) {\n      showError(error.message || "Cancellation failed.");\n    } finally {\n      setBusy(false);\n    }\n  }\n\n  dialog.addEventListener("submit", async (event) => {\n    const submitted = event.target;\n\n    if (!(submitted instanceof HTMLFormElement)) return;\n\n    const path = new URL(\n      submitted.action, window.location.href\n    ).pathname;\n\n    if (path === "/cancel-youtube-theme") {\n      event.preventDefault();\n      await cancelReview();\n      return;\n    }\n\n    if (path !== "/confirm-youtube-theme") return;\n\n    event.preventDefault();\n\n    if (busy || !token) return;\n\n    setBusy(true);\n    setStatus(\n      "Converting audio to MP3 and installing your theme…",\n      true\n    );\n\n    try {\n      const result = await post(\n        submitted.action,\n        new URLSearchParams(new FormData(submitted))\n      );\n\n      if (!result.ok) {\n        throw new Error(result.body.slice(0, 300));\n      }\n\n      token = null;\n\n      const heading = document.createElement("h2");\n      heading.textContent = "Theme Installed Successfully!";\n\n      const description = document.createElement("p");\n      description.textContent =\n        "Your YouTube theme was converted to MP3 and installed.";\n\n      const finish = document.createElement("button");\n      finish.type = "button";\n      finish.textContent = "Done";\n      finish.addEventListener("click", () => dialog.close());\n\n      content.replaceChildren(heading, description, finish);\n\n      setStatus("Installation complete.", false);\n\n      await refreshInstalledTheme();\n\n    } catch (error) {\n      showError(error.message || "Installation failed.");\n    } finally {\n      setBusy(false);\n    }\n  });\n\n  closeButton.addEventListener("click", cancelReview);\n\n  dialog.addEventListener("cancel", (event) => {\n    if (busy || token) {\n      event.preventDefault();\n    }\n  });\n})();\n</script>\n\n']
    parts+=['</div></main></div></body></html>']
    return self.send(200,''.join(parts))
 
@@ -2767,7 +2770,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
   nav_active=('activity' if view=='activity' else 'library' if lib_tab else 'missing' if view=='library' and state=='missing' else 'dashboard')
   library_title='📚 Library' if lib_tab else {'missing':'📥 Missing Themes'}.get(nav_active,'📚 Library')
   def url(p):return '/?'+urllib.parse.urlencode({**({'view':'library'} if view=='library' else {}),'q':term,'library':library,'state':state,'poster':poster_status,'page':p})
-  parts=['<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preludarr</title><style>',CSS,'</style>',poster_manual.PICKER_ASSETS,'<style>body.dashboard-view #activity-heading,body.dashboard-view #poster-recovery,body.dashboard-view #recent-activity,body.dashboard-view #library-search,body.dashboard-view #library-results{display:none!important}body.activity-view main > :not(#activity-heading):not(#poster-recovery):not(#recent-activity){display:none!important}body.activity-view #activity-heading,body.activity-view #poster-recovery,body.activity-view #recent-activity{display:block!important}body.library-view #dashboard,body.library-view #activity-heading,body.library-view #poster-recovery,body.library-view #recent-activity{display:none!important}#library-heading h1{margin:0 0 6px}body.library-view #themearr-poster-queue{display:none!important}.anime-card>a,.anime-card>a:hover{text-decoration:none}</style></head><body class="',{'activity':'activity-view','library':'library-view'}.get(view,'dashboard-view'),'">',full_sidebar(nav_active,fixed=True),'<div class="themearr-content"><main>']
+  parts=['<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preludarr</title><style>',CSS,'</style>',poster_manual.PICKER_ASSETS,'<style>body.dashboard-view #activity-heading,body.dashboard-view #poster-recovery,body.dashboard-view #recent-activity,body.dashboard-view #library-search,body.dashboard-view #library-results{display:none!important}body.activity-view main > :not(#activity-heading):not(#poster-recovery):not(#recent-activity){display:none!important}body.activity-view #activity-heading,body.activity-view #poster-recovery,body.activity-view #recent-activity{display:block!important}body.library-view #dashboard,body.library-view #activity-heading,body.library-view #poster-recovery,body.library-view #recent-activity{display:none!important}#library-heading h1{margin:0 0 6px}body.library-view #preludarr-poster-queue{display:none!important}.anime-card>a,.anime-card>a:hover{text-decoration:none}</style></head><body class="',{'activity':'activity-view','library':'library-view'}.get(view,'dashboard-view'),'">',full_sidebar(nav_active,fixed=True),'<div class="preludarr-content"><main>']
   # Preludarr 1.11 (user 2026-10-29): dashboard = summary + stats; titles and search are on the Library page (a tab per type)
   dash_types=''
   if not view:
@@ -2849,10 +2852,10 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
    '<span class="ls-act"><label class="check ls-check" title="Required: confirms the whole filtered set"><input type="checkbox" name="confirm" value="1" required> Confirm all ',str(queue_count),'</label>',
    '<button type="submit" class="ls-btn ls-outline"',(' disabled' if not queue_count else ''),'>Queue themes for ',str(queue_count),' title',('' if queue_count==1 else 's'),'</button></span>',
    '<span class="ls-help">Tick <em>Confirm all ',str(queue_count),'</em>, then Queue. Nothing is installed until you approve it in the Theme Queue.</span></form>',
-   '<a href="/queue" id="themearr-theme-queue-link" class="ls-link">View Theme Queue</a></div></div></details>',
+   '<a href="/queue" id="preludarr-theme-queue-link" class="ls-link">View Theme Queue</a></div></div></details>',
    LIBRARY_SEARCH_CSS,'</div>']
   parts.append(poster_filters.modal_script())
-  parts+=['<div class="panel" id="library-results"><div class="view-toolbar"><h2>Library Results</h2><label class="poster-size-control">Poster Size <select id="themearr-poster-size" aria-label="Poster Size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option><option value="extra">Extra Large</option></select></label><div class="view-toggle" id="themearr-view-toggle"><button type="button" data-view="grid">Grid</button><button type="button" data-view="list">List</button></div></div><div class="poster-grid">']
+  parts+=['<div class="panel" id="library-results"><div class="view-toolbar"><h2>Library Results</h2><label class="poster-size-control">Poster Size <select id="preludarr-poster-size" aria-label="Poster Size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option><option value="extra">Extra Large</option></select></label><div class="view-toggle" id="preludarr-view-toggle"><button type="button" data-view="grid">Grid</button><button type="button" data-view="list">List</button></div></div><div class="poster-grid">']
   for r in rows:
    img=poster_file(r['path'])
    theme_url='/themes?'+urllib.parse.urlencode({'path':r['path']})
@@ -2888,7 +2891,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
   if page<pages:parts+=['<a href="',esc(url(page+1),quote=True),'">Next →</a>']
   parts+=['</div></div><div class="panel" id="recent-activity"><h2>Recent activity</h2><style>#recent-activity td:first-child,#recent-activity td:nth-child(3){white-space:nowrap}</style><table>']
   for e in events:parts+=['<tr><td title="',esc(e['at'],quote=True),'">',esc(activity_time(e['at'])),'</td><td>',esc(e['name']),'</td><td>',esc(e['status']),'</td><td>',esc(e['detail']),'</td></tr>']
-  parts+=['</table></div><script>let wasRunning=',('true' if STATUS['running'] else 'false'),';let pollTimer=0;async function poll(){if(document.hidden)return;try{const r=await fetch("/api/status",{cache:"no-store"});if((r.status===401||(r.redirected&&new URL(r.url).pathname==="/login"))){clearInterval(pollTimer);const se=document.getElementById("job-status");if(se)se.textContent="You were signed out — reload the page to sign in again.";return}if(!r.ok)return;const s=await r.json();const el=document.getElementById("job-status");if(el)el.textContent=s.display||(s.message+(s.running?" (in progress…)":""));const sl=document.getElementById("scan-line");if(sl&&s.scan_line)sl.textContent=s.scan_line;if(wasRunning&&!s.running){location.reload();return;}wasRunning=s.running;}catch(e){}}pollTimer=setInterval(poll,2000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&pollTimer)poll()});const buttons=document.querySelectorAll("#themearr-view-toggle button");function setView(v){v=v==="list"?"list":"grid";document.body.classList.remove("view-grid","view-list");document.body.classList.add("view-"+v);buttons.forEach(b=>b.classList.toggle("active",b.dataset.view===v));try{localStorage.setItem("themearr-library-view",v)}catch(e){}}let saved="grid";try{saved=localStorage.getItem("themearr-library-view")||"grid"}catch(e){}setView(saved);buttons.forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));const posterSize=document.getElementById("themearr-poster-size");const posterSizes=["small","medium","large","extra"];/* Preludarr 1.11.1 (user 2026-10-29): phones start with Small posters. A size is remembered only when the user picks one *//* (preludarr-poster-size, older splicarr-poster-size still read); the themearr key was written on every visit, so it is only the desktop fallback. */function setPosterSize(v){v=posterSizes.includes(v)?v:"large";document.body.classList.remove(...posterSizes.map(x=>"poster-"+x));document.body.classList.add("poster-"+v);posterSize.value=v}let savedPosterSize=null;try{savedPosterSize=localStorage.getItem("preludarr-poster-size")||localStorage.getItem("splicarr-poster-size")}catch(e){}if(!posterSizes.includes(savedPosterSize)){let legacy=null;try{legacy=localStorage.getItem("themearr-poster-size")}catch(e){}savedPosterSize=matchMedia("(max-width:600px)").matches?"small":(legacy||"large")}setPosterSize(savedPosterSize);posterSize.addEventListener("change",()=>{setPosterSize(posterSize.value);try{localStorage.setItem("preludarr-poster-size",posterSize.value)}catch(e){}});</script></main></div></body></html>'];self.send(200,''.join(parts))
+  parts+=['</table></div><script>let wasRunning=',('true' if STATUS['running'] else 'false'),';let pollTimer=0;async function poll(){if(document.hidden)return;try{const r=await fetch("/api/status",{cache:"no-store"});if((r.status===401||(r.redirected&&new URL(r.url).pathname==="/login"))){clearInterval(pollTimer);const se=document.getElementById("job-status");if(se)se.textContent="You were signed out — reload the page to sign in again.";return}if(!r.ok)return;const s=await r.json();const el=document.getElementById("job-status");if(el)el.textContent=s.display||(s.message+(s.running?" (in progress…)":""));const sl=document.getElementById("scan-line");if(sl&&s.scan_line)sl.textContent=s.scan_line;if(wasRunning&&!s.running){location.reload();return;}wasRunning=s.running;}catch(e){}}pollTimer=setInterval(poll,2000);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&pollTimer)poll()});const buttons=document.querySelectorAll("#preludarr-view-toggle button");function setView(v){v=v==="list"?"list":"grid";document.body.classList.remove("view-grid","view-list");document.body.classList.add("view-"+v);buttons.forEach(b=>b.classList.toggle("active",b.dataset.view===v));try{localStorage.setItem("preludarr-library-view",v)}catch(e){}}let saved="grid";try{saved=localStorage.getItem("preludarr-library-view")||localStorage.getItem("themearr-library-view")||"grid"}catch(e){}setView(saved);buttons.forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));const posterSize=document.getElementById("preludarr-poster-size");const posterSizes=["small","medium","large","extra"];/* Preludarr 1.11.1 (user 2026-10-29): phones start with Small posters. A size is remembered only when the user picks one *//* (preludarr-poster-size, older splicarr-poster-size still read); the themearr key was written on every visit, so it is only the desktop fallback. */function setPosterSize(v){v=posterSizes.includes(v)?v:"large";document.body.classList.remove(...posterSizes.map(x=>"poster-"+x));document.body.classList.add("poster-"+v);posterSize.value=v}let savedPosterSize=null;try{savedPosterSize=localStorage.getItem("preludarr-poster-size")||localStorage.getItem("splicarr-poster-size")}catch(e){}if(!posterSizes.includes(savedPosterSize)){let legacy=null;try{legacy=localStorage.getItem("themearr-poster-size")}catch(e){}savedPosterSize=matchMedia("(max-width:600px)").matches?"small":(legacy||"large")}setPosterSize(savedPosterSize);posterSize.addEventListener("change",()=>{setPosterSize(posterSize.value);try{localStorage.setItem("preludarr-poster-size",posterSize.value)}catch(e){}});</script></main></div></body></html>'];self.send(200,''.join(parts))
  def do_POST(self):
   if urllib.parse.urlsplit(self.path).path.startswith(arr_events.ROUTE):
    if auth.needs_setup():return self.send(403,'{"error":"First-run setup is not finished"}','application/json')
@@ -3065,7 +3068,7 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
    fingerprint=take_theme_confirmation(token,folder,anime_slug,video_id)
    if fingerprint is None:
     return self.send(409,'Confirmation expired, used, or theme changed','text/plain')
-   stream_progress=self.headers.get('X-Themearr-Progress')=='v2'
+   stream_progress=self.headers.get('X-Preludarr-Progress')=='v2'
    if stream_progress:
     self.send_response(200)
     self.send_header('Content-Type','application/x-ndjson; charset=utf-8')

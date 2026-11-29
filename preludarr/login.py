@@ -9,19 +9,19 @@ import os
 import secrets
 import tempfile
 import threading
+import legacy_names
 import time
 import urllib.parse
 from pathlib import Path
 
 import youtube_ui
 
-APP_VERSION='1.19.1'
+APP_VERSION='1.20.0'
 
-# Branding assets shipped in /app/static (V1.10.0: Preludarr logo + emblem; the old Themearr files stay allowed so cached pages
+# Branding assets shipped in /app/static (V1.10.0: Preludarr logo + emblem; the Splicarr files stay allowed so cached pages
 # never show a broken image). Only these exact files are served.
 STATIC_DIR=Path(__file__).resolve().parent/'static'
-STATIC_FILES={'theme-forge-logo.png':'image/png','themearr-emblem-512.png':'image/png','anidb-logo.png':'image/png','sonarr-logo.png':'image/png','radarr-logo.png':'image/png','animethemes-logo.png':'image/png','plex-logo.png':'image/png','themerrdb-logo.png':'image/png',
- 'themearr-icon-16.png':'image/png','themearr-icon-32.png':'image/png','themearr-icon-48.png':'image/png','themearr-icon-180.png':'image/png','themearr-icon-192.png':'image/png',
+STATIC_FILES={'theme-forge-logo.png':'image/png','anidb-logo.png':'image/png','sonarr-logo.png':'image/png','radarr-logo.png':'image/png','animethemes-logo.png':'image/png','plex-logo.png':'image/png','themerrdb-logo.png':'image/png',
  'preludarr-logo.png':'image/png','preludarr-emblem-512.png':'image/png','preludarr-emblem-192.png':'image/png','preludarr-emblem-180.png':'image/png',
  'preludarr-emblem-48.png':'image/png','preludarr-emblem-32.png':'image/png','preludarr-emblem-16.png':'image/png',
  'splicarr-logo.png':'image/png','splicarr-emblem-512.png':'image/png','splicarr-emblem-192.png':'image/png','splicarr-emblem-180.png':'image/png',
@@ -131,13 +131,13 @@ def serve_static(h,path):
 def extra_allowed_hosts():
  """Optional extra dashboard host:port values (e.g. a test container); empty unless configured."""
  hosts=set()
- for item in os.environ.get('THEMEARR_EXTRA_ALLOWED_HOSTS','').split(','):
+ for item in legacy_names.env('EXTRA_ALLOWED_HOSTS').split(','):
   item=item.strip().lower()
   if re.fullmatch(r'[a-z0-9.-]{1,253}:[0-9]{1,5}',item):hosts.add(item)
  return hosts
 
 # V1.9.6 (user 2026-10-27: Cloudflare tunnel → "Request origin rejected"): optional public HTTPS address(es).
-PUBLIC_FILE='themearr_public_url.json'
+PUBLIC_FILE='preludarr_public_url.json'
 _PUBLIC_RE=re.compile(r'https://([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)(?::([0-9]{1,5}))?/?')
 
 
@@ -146,16 +146,16 @@ def parse_public_url(raw):
  text=str(raw or '').strip().lower()
  m=_PUBLIC_RE.fullmatch(text)
  if not m:
-  raise ValueError('Enter the full HTTPS address only, e.g. https://themearr.example.com (no path).')
+  raise ValueError('Enter the full HTTPS address only, e.g. https://preludarr.example.com (no path).')
  if m.group(2) and not 1<=int(m.group(2))<=65535:
   raise ValueError('Invalid port.')
  return m.group(1)+((':'+m.group(2)) if m.group(2) and m.group(2)!='443' else '')
 
 
 def public_hosts():
- """Hosts Themearr may be reached at over HTTPS (reverse proxy / Cloudflare tunnel): env THEMEARR_PUBLIC_URL + Settings."""
+ """Hosts Preludarr may be reached at over HTTPS (reverse proxy / Cloudflare tunnel): env PRELUDARR_PUBLIC_URL + Settings."""
  hosts=set()
- for item in os.environ.get('THEMEARR_PUBLIC_URL','').split(','):
+ for item in legacy_names.env('PUBLIC_URL').split(','):
   if item.strip():
    try:hosts.add(parse_public_url(item))
    except ValueError:pass
@@ -171,7 +171,7 @@ def public_hosts():
 
 
 def lan_hosts():
- """Named LAN hosts the user allowed (Settings → Host, THEMEARR_EXTRA_ALLOWED_HOSTS). Private IPs need no entry (is_lan_host)."""
+ """Named LAN hosts the user allowed (Settings → Host, PRELUDARR_EXTRA_ALLOWED_HOSTS). Private IPs need no entry (is_lan_host)."""
  extra=set()
  try:extra=__import__('general_settings').allowed_hosts()  # V1.9.7 Settings → Host → Allowed hosts
  except Exception:pass
@@ -226,7 +226,7 @@ class Auth:
   self.born={}  # V1.9.14: session start times — a session ends after SESSION_MAX even if it stays active
   self.failures={}
   self.lock=threading.RLock()
-  base=Path(os.environ.get('CONFIG_DIR','/config'))/'.themearr-auth'  # 1.12: follows CONFIG_DIR (was a fixed /config path)
+  base=__import__('legacy_names').auth_folder(os.environ.get('CONFIG_DIR','/config'))  # 1.12: follows CONFIG_DIR; 1.20: old folder until renamed
   self.password_file=base/'password_hash'
   self.account_file=base/'account.json'
   self.migrated_marker=base/'.migrated'
@@ -241,7 +241,7 @@ class Auth:
   if path.exists():
    try:return path.read_text().strip()
    except OSError:return ''
-  return os.environ.get('THEMEARR_WRITE_AUTH','')
+  return legacy_names.env('WRITE_AUTH')
 
  def credentials(self):
   """Return persisted username/hash, or legacy admin/hash before first account edit."""
@@ -288,7 +288,7 @@ class Auth:
   if len(raw)>4096:return None
   for part in raw.split(';'):
    name,sep,value=part.strip().partition('=')
-   if sep and name=='themearr_session' and len(value)<=128:
+   if sep and name=='preludarr_session' and len(value)<=128:
     return value
   return None
 
@@ -369,11 +369,11 @@ class Auth:
    with self.lock:self.failures.setdefault(ip,[]).append(now)
    return h.send(401,self.page('Invalid username or password'))
   with self.lock:self.failures.pop(ip,None)
-  cookie='themearr_session='+self.issue()+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if via_https(h) else '')
+  cookie='preludarr_session='+self.issue()+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if via_https(h) else '')
   return self.redirect(h,'/',cookie)
 
  def settings(self,h,message=''):
-  # themearr-settings-views-v3
+  # preludarr-settings-views-v3
   _q=urllib.parse.parse_qs(urllib.parse.urlsplit(h.path).query)
   requested=_q.get('section',[''])[0]
   if not requested:  # V1.9.8: after saving, come back to the tab that was saved
@@ -433,7 +433,7 @@ class Auth:
     +'.settings-subnav a.settings-nested{padding-left:23px;'
     +'font-size:12px;color:#a9cfff}'
     +'section.panel{scroll-margin-top:22px}'
-    +'/* themearr-settings-sticky-v2 */'+'aside.themearr-sidebar{position:sticky;top:0;'+'height:100vh;max-height:100vh;overflow-y:auto;'+'align-self:flex-start;overscroll-behavior:contain;'+'scrollbar-width:thin;scrollbar-color:#3b4b6b #101c30}'+'.settings-subnav .settings-group-link{'+'font-weight:750;color:#dce9ff}'+'.settings-subnav .settings-nested{'+'padding-left:25px;color:#b9d5ff}'+'/* V1.7.3 aligned settings menu: one left edge for sections, one indent for sub-items */'+'.themearr-sidebar .settings-subnav a,.themearr-sidebar .settings-subnav .settings-subgroup{display:block;margin:0;'+'padding:8px 12px;font-size:14px;font-weight:700;line-height:1.3;color:#dce9ff;text-align:left}'+'.themearr-sidebar .settings-subnav .settings-subgroup{cursor:default}'+'.themearr-sidebar .settings-subnav a.settings-nested{padding:6px 12px 6px 28px;font-size:13px;font-weight:500;color:#b9d5ff}'+'@media(max-width:700px){aside.themearr-sidebar{'+'position:relative;height:auto;max-height:none;'+'overflow:visible}}'+'/* themearr-settings-views-v3 */'
+    +'/* preludarr-settings-sticky-v2 */'+'aside.preludarr-sidebar{position:sticky;top:0;'+'height:100vh;max-height:100vh;overflow-y:auto;'+'align-self:flex-start;overscroll-behavior:contain;'+'scrollbar-width:thin;scrollbar-color:#3b4b6b #101c30}'+'.settings-subnav .settings-group-link{'+'font-weight:750;color:#dce9ff}'+'.settings-subnav .settings-nested{'+'padding-left:25px;color:#b9d5ff}'+'/* V1.7.3 aligned settings menu: one left edge for sections, one indent for sub-items */'+'.preludarr-sidebar .settings-subnav a,.preludarr-sidebar .settings-subnav .settings-subgroup{display:block;margin:0;'+'padding:8px 12px;font-size:14px;font-weight:700;line-height:1.3;color:#dce9ff;text-align:left}'+'.preludarr-sidebar .settings-subnav .settings-subgroup{cursor:default}'+'.preludarr-sidebar .settings-subnav a.settings-nested{padding:6px 12px 6px 28px;font-size:13px;font-weight:500;color:#b9d5ff}'+'@media(max-width:700px){aside.preludarr-sidebar{'+'position:relative;height:auto;max-height:none;'+'overflow:visible}}'+'/* preludarr-settings-views-v3 */'
   +'main .panel{display:none!important}'
   +visible+'{display:block!important}'
   +'</style></head><body>'+full_sidebar('downloads' if section=='youtube' else 'general' if gtab else section)+'<main id="settings-general"><div class="crumb">Settings / General</div><h1>⚙️ Settings</h1><p class="muted">Account, recycle bin, host, remote access, API key, logging, language and region.</p>'+(general_tabs(section) if gtab else '')+'<div class="panel" id="settings-authentication"><div class="pill">General · Security</div><h2>🔐 Authentication</h2><p class="muted">Change your login username, password, or both from here.</p>'
@@ -484,10 +484,10 @@ class Auth:
   try:self.write_account(username,stored_hash)
   except ValueError as error:return h.send(500,str(error),'text/plain')
   with self.lock:self.sessions.clear();self.born.clear()
-  return self.redirect(h,'/login','themearr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
+  return self.redirect(h,'/login','preludarr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
 
  def write_account(self,username,stored_hash):
-  """Persist the account (0600, atomic) in the private .themearr-auth folder (0700)."""
+  """Persist the account (0600, atomic) in the private .preludarr-auth folder (0700)."""
   directory=self.account_file.parent
   if directory.is_symlink():raise ValueError('Unsafe credentials directory')
   directory.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -507,7 +507,7 @@ class Auth:
 
  # ------------------------------------------------------------------ first-run setup (1.12, pre-release task 5) ----
  def needs_setup(self):
-  """No usable account yet (no account file, no saved hash, no THEMEARR_WRITE_AUTH): the next visitor must create one."""
+  """No usable account yet (no account file, no saved hash, no PRELUDARR_WRITE_AUTH): the next visitor must create one."""
   user,stored=self.credentials()
   return user is None and not (self.account_file.exists() or self.migrated_marker.exists()) or (user is not None and not self.valid_hash(stored))
 
@@ -566,7 +566,7 @@ class Auth:
   except ValueError as error:return h.send(500,str(error),'text/plain')
   with self.lock:self.setup_code=None;self.setup_failures=[]
   print('Preludarr first-run setup completed: account "'+username+'" created.',flush=True)
-  cookie='themearr_session='+self.issue()+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if via_https(h) else '')
+  cookie='preludarr_session='+self.issue()+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if via_https(h) else '')
   return self.redirect(h,'/',cookie)
 
  # ------------------------------------------------------------------ forgotten password (1.14.3) ----
@@ -640,7 +640,7 @@ class Auth:
    self.reset_code=None;self.reset_expires=0.0;self.reset_failures=[];self.reset_requests=[]
    self.sessions.clear();self.born.clear()
   print('Preludarr password reset completed for account "'+username+'"; all other sessions were signed out.',flush=True)
-  cookie='themearr_session='+self.issue()+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if via_https(h) else '')
+  cookie='preludarr_session='+self.issue()+'; Path=/; HttpOnly; SameSite=Strict'+('; Secure' if via_https(h) else '')
   return self.redirect(h,'/',cookie)
 
  def get(self,h):
@@ -717,7 +717,7 @@ class Auth:
    raw=self.token(h)
    if raw:
     with self.lock:self.sessions.pop(hashlib.sha256(raw.encode()).hexdigest(),None)
-   self.redirect(h,'/login','themearr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
+   self.redirect(h,'/login','preludarr_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0')
    return False
   if path=='/settings/remote-access':
    remote_post(h,self.redirect)
@@ -744,8 +744,8 @@ class Auth:
   actions=''
   # V1.9.8 (user 2026-10-27: "remove this we dont need it anymore"): the floating Settings/System/Log out box is gone.
   # Every page has the full sidebar (Settings, System, Log out). The old check missed the fixed sidebar variant
-  # ('themearr-sidebar tm-full tm-fixed') and so added the box on the Theme Browser even though the sidebar was there.
-  if 'themearr-sidebar tm-full' not in body and '<aside class="themearr-sidebar">' in body and '</nav>' in body:
+  # ('preludarr-sidebar tm-full tm-fixed') and so added the box on the Theme Browser even though the sidebar was there.
+  if 'preludarr-sidebar tm-full' not in body and '<aside class="preludarr-sidebar">' in body and '</nav>' in body:
    settings_link,logout_tail=sidebar_actions.split('<form',1)
    additions=(
     (settings_link if 'href="/settings"' not in body else '')
@@ -801,8 +801,8 @@ FULL_SIDEBAR_CSS=('<style>'
  'aside.tm-full .tm-logout button:hover{background:#34507a!important}'
  'aside.tm-full .tm-brand img{display:block}'
  'aside.tm-full.tm-fixed{position:fixed;left:0;top:0;bottom:0;height:100vh;max-height:100vh;z-index:20}'
- '.tm-fixed~.themearr-content{margin-left:236px}'
- '@media(max-width:800px){aside.tm-full.tm-fixed{position:static;width:100%;height:auto}.tm-fixed~.themearr-content{margin-left:0}}'
+ '.tm-fixed~.preludarr-content{margin-left:236px}'
+ '@media(max-width:800px){aside.tm-full.tm-fixed{position:static;width:100%;height:auto}.tm-fixed~.preludarr-content{margin-left:0}}'
  # V1.9.12: tablets and phones (≤1100px): the sidebar becomes a slide-in drawer behind a fixed "☰ Menu" button; pages get the full width
  '.tm-menu-btn,.tm-scrim{display:none}'
  '@media(max-width:1100px){'
@@ -812,7 +812,7 @@ FULL_SIDEBAR_CSS=('<style>'
  'aside.tm-full.tm-open{left:0;visibility:visible;box-shadow:0 0 48px #000b}'
  'aside.tm-full .tm-nav{flex-direction:column!important;flex-wrap:nowrap!important}aside.tm-full .tm-nav>a{padding:12px!important}'
  'aside.tm-full .settings-subnav{margin-left:13px!important}aside.tm-full .tm-footer{display:block!important}'
- '.tm-fixed~.themearr-content{margin-left:0!important}body{padding-top:58px!important}'
+ '.tm-fixed~.preludarr-content{margin-left:0!important}body{padding-top:58px!important}'
  'aside.tm-full .tm-menu-btn{display:inline-flex;align-items:center;gap:6px;position:fixed;top:10px;left:10px;z-index:2;visibility:visible;'
  'padding:9px 14px!important;border:1px solid #3e5174!important;border-radius:9px!important;background:#16233a!important;color:#eef4ff!important;'
  'font:600 15px system-ui,-apple-system,"Segoe UI",sans-serif!important;cursor:pointer;box-shadow:0 4px 14px #0007}'
@@ -855,7 +855,7 @@ def remote_panel(h):
   saved=(json.loads((Path(os.environ.get('CONFIG_DIR','/config'))/PUBLIC_FILE).read_text()).get('urls') or [''])[0]
  except (OSError,ValueError,TypeError,AttributeError,IndexError):
   pass
- env=os.environ.get('THEMEARR_PUBLIC_URL','').strip()
+ env=legacy_names.env('PUBLIC_URL').strip()
  here=h.headers.get('Host','').lower()
  bad=notice.startswith('✗')
  return ('<section class="panel" id="settings-remote-access"><div class="pill">General · Remote access</div><h2>🌐 Remote access</h2>'
@@ -863,10 +863,10 @@ def remote_panel(h):
   'Your LAN address keeps working.</p>'
   +('<div role="'+('alert' if bad else 'status')+'" class="notice">'+html.escape(notice.lstrip('✗ '))+'</div>' if notice else '')+
   '<form method="post" action="/settings/remote-access" autocomplete="off">'
-  '<label for="remote-url">Public address (HTTPS)<input id="remote-url" name="url" maxlength="200" placeholder="https://themearr.example.com — blank = LAN only" '
+  '<label for="remote-url">Public address (HTTPS)<input id="remote-url" name="url" maxlength="200" placeholder="https://preludarr.example.com — blank = LAN only" '
   'value="'+html.escape(saved,quote=True)+'" data-bwignore="true" data-lpignore="true" data-1p-ignore="true"></label>'
   '<p class="help">Only this exact HTTPS address is accepted, in addition to the LAN address. Sign-in cookies are marked Secure on it.'
-  +(' Also set by the Docker variable THEMEARR_PUBLIC_URL: <code>'+html.escape(env)+'</code>.' if env else '')+'</p>'
+  +(' Also set by the Docker variable PRELUDARR_PUBLIC_URL: <code>'+html.escape(env)+'</code>.' if env else '')+'</p>'
   '<p class="help">Recommended: put Cloudflare Access (Zero Trust login) in front of the tunnel, so only you can reach the Preludarr sign-in page.</p>'
   '<p class="help">You are using: <code>'+html.escape(here)+'</code>.</p>'
   '<button type="submit">Save Remote Access</button></form></section>')
@@ -947,7 +947,7 @@ def full_sidebar(active='',fixed=False):
  Settings key ('general','media','connect','youtube','ui'). Returns CSS + <aside ...>…</aside>."""
  settings_keys={k for _,k,_,_ in _SETTINGS_NAV if k}
  open_settings=active in settings_keys  # Settings list opens only on Settings pages (System stays separate, user 2026-10-26)
- parts=[FULL_SIDEBAR_CSS,'<aside id="tm-sidebar" class="themearr-sidebar tm-full'+(' tm-fixed' if fixed else '')+'" aria-label="Main navigation"><div class="tm-brand">',brand_html(),'</div><nav class="tm-nav">']
+ parts=[FULL_SIDEBAR_CSS,'<aside id="tm-sidebar" class="preludarr-sidebar tm-full'+(' tm-fixed' if fixed else '')+'" aria-label="Main navigation"><div class="tm-brand">',brand_html(),'</div><nav class="tm-nav">']
  for key,href,label in _nav_items():
   if key=='settings':
    parts.append('<a href="/settings"'+(' class="active"' if active in settings_keys else '')+'>⚙️ Settings'+(' ▾' if open_settings else '')+'</a>')

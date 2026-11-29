@@ -125,14 +125,14 @@ def panel(app, path, name, library):
               'if(!fin)done(false,"The connection closed before the install finished — refresh the page to see whether theme.mp3 was installed.")}',
               'catch(err){done(false,"Network error — refresh the page to see whether theme.mp3 was installed.")}});',
               'box.addEventListener("click",e=>{const c=e.target.closest("[data-rg-copy]");if(c){const url=c.dataset.rgCopy,done=()=>{c.textContent="Copied ✓";',
-              'const yt=document.querySelector("#themearr-youtube-form input[name=youtube_url]");if(yt&&!yt.value){const d=yt.closest("details");if(d)d.open=true;}};',
+              'const yt=document.querySelector("#preludarr-youtube-form input[name=youtube_url]");if(yt&&!yt.value){const d=yt.closest("details");if(d)d.open=true;}};',
               'if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(url).then(done,()=>prompt("Copy this link:",url));else prompt("Copy this link:",url)}});',
               # 1.12 (user: Shows like Collections): "Use this" fills the title page's YouTube box; the review step there decides
-              'const ytForm=document.querySelector("#themearr-youtube-form");if(!ytForm)box.querySelectorAll("[data-rg-use]").forEach(b=>b.hidden=true);',
+              'const ytForm=document.querySelector("#preludarr-youtube-form");if(!ytForm)box.querySelectorAll("[data-rg-use]").forEach(b=>b.hidden=true);',
               'box.addEventListener("click",e=>{const u=e.target.closest("[data-rg-use]");if(!u||!ytForm)return;const yt=ytForm.querySelector("input[name=youtube_url]");',
               'yt.value=u.dataset.rgUse;let d=yt.closest("details");while(d){d.open=true;d=d.parentElement.closest("details")}',
               'yt.scrollIntoView({block:"center"});ytForm.classList.add("rg-picked");const s=ytForm.querySelector("button[type=submit]");if(s)s.focus()});',
-              '})();</script><style>#themearr-youtube-form.rg-picked{outline:2px solid #4f8cff;outline-offset:6px;border-radius:8px}</style></section>']
+              '})();</script><style>#preludarr-youtube-form.rg-picked{outline:2px solid #4f8cff;outline-offset:6px;border-radius:8px}</style></section>']
     return ''.join(parts)
 
 

@@ -29,8 +29,8 @@ import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-FILE = 'themearr_youtube_search.json'
-USAGE = 'themearr_youtube_search_usage.json'
+FILE = 'preludarr_youtube_search.json'
+USAGE = 'preludarr_youtube_search_usage.json'
 API = 'https://www.googleapis.com/youtube/v3/'
 PACIFIC = ZoneInfo('America/Los_Angeles')
 DEFAULT_BUDGET, MAX_BUDGET = 80, 95
@@ -206,7 +206,7 @@ class ApiError(Exception):
 # ------------------------------------------------------------------------- key test ----
 # Preludarr 1.11.3 (user 2026-10-29: "add a test button to test the api key"). One videos.list call for a single long-lived
 # public video: 1 unit from the 10,000-a-day pool, NOT one of the 100 daily searches. The key is never stored by the test.
-KEY_TEST_FILE = 'themearr_youtube_key_test.json'
+KEY_TEST_FILE = 'preludarr_youtube_key_test.json'
 KEY_TEST_VIDEO = 'jNQXAC9IVRw'  # "Me at the zoo" (2005), the first YouTube video
 KEY_ERRORS = (
     (('API_KEY_INVALID', 'keyInvalid'), 'Google says this API key is not valid. Copy it again from Credentials (no spaces).'),
@@ -301,7 +301,7 @@ def forget(app, path):
 CHANNEL_NAME = 'MainThemeSoundtracks'
 CHANNEL_URL = 'https://www.youtube.com/@mainthemesoundtracks'
 CHANNEL_UPLOADS = 'UUmsBjRtiuFIEkVr_rMKXorA'   # uploads playlist of channel UCmsBjRtiuFIEkVr_rMKXorA
-CHANNEL_FILE = 'themearr_youtube_channel.json'
+CHANNEL_FILE = 'preludarr_youtube_channel.json'
 CHANNEL_DAYS = 7
 CHANNEL_PAGES = 10                             # at most 500 videos
 _CH_LOCK = threading.Lock()

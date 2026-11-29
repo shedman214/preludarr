@@ -12,5 +12,5 @@ c=[{'provider':'TVDB','title':'Bubbles','year':'2022','poster':art('#5a6f9a')},
    {'provider':'TMDB','title':'バブル','original':'Bubble','year':'2022','poster':art('#b08a3b')}]
 h=pm._grid('/movies/Bubble (2022)',c,'search','tok',True,app,'Bubble (2022)')
 shell='<!doctype html><html><head><meta charset="utf-8"><style>body{background:#0e1422;color:#e7ecf6;font:15px system-ui;margin:0;padding:24px;max-width:1100px}button{background:#4f8ff7;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:600}.muted{color:#9fb0cc}</style></head><body>'
-open('/out/posters.html','w').write(shell+pm.PANEL_CSS+'<section class="panel" id="themearr-poster-panel"><h4>Search results for “Bubble”</h4>'+h+'</section></body></html>')
+open('/out/posters.html','w').write(shell+pm.PANEL_CSS+'<section class="panel" id="preludarr-poster-panel"><h4>Search results for “Bubble”</h4>'+h+'</section></body></html>')
 print('ok')

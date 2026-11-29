@@ -7,7 +7,7 @@ media-server item mappings, remembered matches, "recently added" dates, the queu
 
 remap(app, old, new) rewrites the path prefix `old` -> `new` in:
   * database tables keyed by path: shows, posters, poster_attempts, show_added, media_ids, theme_suggestions,
-    youtube_search_cache, themearr_poster_batch_paths_v143, and the path column of theme_queue;
+    youtube_search_cache, preludarr_poster_batch_paths_v143, and the path column of theme_queue;
   * poster images (/config/posters/<sha256(path)>.jpg are renamed);
   * JSON settings that store folder paths: remembered AnimeThemes matches, media-server mappings, Library Health,
     Sonarr/Radarr path mappings, and recycle-bin manifests (so Undo restores into the new location).
@@ -25,7 +25,7 @@ from pathlib import Path
 TABLES_NEW_WINS = ('shows', 'theme_suggestions', 'youtube_search_cache', 'poster_attempts',
                    'theme_retry', 'title_availability', 'theme_suggestion_meta', 'theme_profiles')
 TABLES_OLD_WINS = ('show_added', 'media_ids', 'posters')
-JSON_FILES = ('themearr_v4_matches.json', 'themearr_media_servers_v1.json', 'themearr_library_health.json', 'themearr_arr.json')
+JSON_FILES = ('preludarr_v4_matches.json', 'preludarr_media_servers_v1.json', 'preludarr_library_health.json', 'preludarr_arr.json')
 
 
 def _norm(p):
@@ -155,13 +155,13 @@ def remap(app, old, new, apply=True):
             if apply:
                 for r in q:
                     c.execute('UPDATE theme_queue SET path=? WHERE id=?', (_swap(r['path'], old, new), r['id']))
-        if 'themearr_poster_batch_paths_v143' in tables:
-            b = c.execute("SELECT job,path FROM themearr_poster_batch_paths_v143 WHERE path LIKE ? ESCAPE '\\'", (_like(old),)).fetchall()
+        if 'preludarr_poster_batch_paths_v143' in tables:
+            b = c.execute("SELECT job,path FROM preludarr_poster_batch_paths_v143 WHERE path LIKE ? ESCAPE '\\'", (_like(old),)).fetchall()
             counts['poster_batches'] = len(b)
             if apply:
                 for r in b:
-                    c.execute('UPDATE OR IGNORE themearr_poster_batch_paths_v143 SET path=? WHERE job=? AND path=?', (_swap(r['path'], old, new), r['job'], r['path']))
-                    c.execute('DELETE FROM themearr_poster_batch_paths_v143 WHERE job=? AND path=?', (r['job'], r['path']))
+                    c.execute('UPDATE OR IGNORE preludarr_poster_batch_paths_v143 SET path=? WHERE job=? AND path=?', (_swap(r['path'], old, new), r['job'], r['path']))
+                    c.execute('DELETE FROM preludarr_poster_batch_paths_v143 WHERE job=? AND path=?', (r['job'], r['path']))
         if apply:  # poster images are named after the folder path
             moved = 0
             for (p,) in c.execute("SELECT path FROM posters WHERE path LIKE ? ESCAPE '\\'", (_like(new),)).fetchall():

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Themearr Settings > Logs. Stdlib only; never accepts arbitrary filesystem paths.
+"""Preludarr Settings > Logs. Stdlib only; never accepts arbitrary filesystem paths.
 
 Creates small rotating /config/logs/preludarr.log files while preserving Docker stdout.
 (1.15.1: was themearr.log; an existing themearr.log and its rotated copies are renamed on start.)
@@ -23,7 +23,7 @@ import urllib.parse
 
 MAX_BYTES = 2 * 1024 * 1024
 BACKUPS = 5
-# themearr.log* stays readable: a copy kept by _rename_old_logs (never overwritten) must not vanish
+# the old themearr.log* stays readable: a copy kept by _rename_old_logs (never overwritten) must not vanish
 LOG_NAME = re.compile(r'\A(?:preludarr|themearr|poster)\.log(?:\.[1-5])?\Z')
 MAIN_LOG = 'preludarr.log'
 _INSTALLED = False
@@ -210,7 +210,7 @@ def install(config):
         target = root / MAIN_LOG
         if target.is_symlink():
             return False
-        logger = logging.getLogger('themearr.private_file_v1')
+        logger = logging.getLogger('preludarr.private_file_v1')
         logger.setLevel(logging.INFO)
         logger.propagate = False
         handler = _PrivateRotatingHandler(str(target), maxBytes=MAX_BYTES,
@@ -222,7 +222,7 @@ def install(config):
         poster_target = root / 'poster.log'
         if poster_target.is_symlink():
             return False
-        poster_logger = logging.getLogger('themearr.private_poster_file_v1_4_1')
+        poster_logger = logging.getLogger('preludarr.private_poster_file_v1_4_1')
         poster_logger.setLevel(logging.INFO)
         poster_logger.propagate = False
         poster_handler = _PrivateRotatingHandler(str(poster_target),
@@ -330,7 +330,7 @@ def page(config, query=None):
     """Render a compact Sonarr-inspired log viewer beneath the Settings section."""
     query = query or {}
     files = _files(config)
-    # The combined Log Viewer always shows Themearr activity.
+    # The combined Log Viewer always shows Preludarr activity.
     # Poster files are independently downloadable; no extra viewer is added.
     chosen = query.get('file', [MAIN_LOG])[0]
     if not permitted(chosen) or chosen.startswith('poster.log'):
@@ -412,14 +412,14 @@ pre{max-height:620px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;b
 <button type="submit">Search</button><a href="{esc(refresh)}">Refresh</a>
 <label class="muted"><input type="checkbox" id="log-auto" style="width:auto"> Auto-refresh (30s)</label></form>
 <pre id="log-content">{log_view}</pre></div></main></div><script>
-(function(){{var check=document.getElementById('log-auto');try{{check.checked=localStorage.getItem('themearr-auto-log-refresh')==='yes';}}catch(e){{}}
-check.addEventListener('change',function(){{try{{localStorage.setItem('themearr-auto-log-refresh',check.checked?'yes':'no');}}catch(e){{}}}});
+(function(){{var check=document.getElementById('log-auto');try{{check.checked=(localStorage.getItem('preludarr-auto-log-refresh')||localStorage.getItem('themearr-auto-log-refresh'))==='yes';}}catch(e){{}}
+check.addEventListener('change',function(){{try{{localStorage.setItem('preludarr-auto-log-refresh',check.checked?'yes':'no');}}catch(e){{}}}});
 setInterval(function(){{if(check.checked)location.replace({refresh!r});}},30000);}})();
 </script></body></html>'''
 
 
 def route(handler, parsed, config):
-    """Called only after the existing Themearr auth.get(handler) succeeds."""
+    """Called only after the existing Preludarr auth.get(handler) succeeds."""
     if parsed.path not in ('/logs', '/logs/download'):
         return _send(handler, 404, 'Not found')
     try:
@@ -432,7 +432,7 @@ def route(handler, parsed, config):
     name = query.get('file', [''])[0]
     if not permitted(name):
         return _send(handler, 400, 'Invalid log filename')
-    name = resolve_name(name, {f[0] for f in _files(config)})  # 1.15.1: saved themearr.log links
+    name = resolve_name(name, {f[0] for f in _files(config)})  # 1.15.1: saved preludarr.log links
     try:
         data = _read(config, name, MAX_BYTES + 1024)
     except OSError:

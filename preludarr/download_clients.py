@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Settings → Download Clients (Themearr V1.8.0): a real list of download clients, Sonarr-style cards.
+"""Settings → Download Clients (Preludarr V1.8.0): a real list of download clients, Sonarr-style cards.
 
 Today there is one client type (YouTube via yt-dlp). The list and the "+ Add Download Client" dialog are built so
 more sources can be added later without changing the page; types that don't exist yet are shown as "planned".

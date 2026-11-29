@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Scoped poster search and two-step retry confirmation for Themearr.
+"""Scoped poster search and two-step retry confirmation for Preludarr.
 
 No downloader threads created here: approved paths are persisted in the existing
 poster retry table and processed by the unchanged V2 rate-limited worker.
@@ -52,18 +52,18 @@ def from_query(query):
 
 def filter_clause(poster):
     if poster == 'missing':
-        return 'themearr_poster_exists(path)=0'
+        return 'preludarr_poster_exists(path)=0'
     if poster == 'cached':
-        return 'themearr_poster_exists(path)=1'
+        return 'preludarr_poster_exists(path)=1'
     if poster == 'failed':
-        return "themearr_poster_exists(path)=0 AND EXISTS (SELECT 1 FROM posters p WHERE p.path=shows.path AND p.status IN ('error','none'))"
+        return "preludarr_poster_exists(path)=0 AND EXISTS (SELECT 1 FROM posters p WHERE p.path=shows.path AND p.status IN ('error','none'))"
     if poster == 'all':
         return None
     raise ValueError('Invalid poster filter')
 
 
 def register(conn, poster_file):
-    conn.create_function('themearr_poster_exists', 1,
+    conn.create_function('preludarr_poster_exists', 1,
                          lambda path: int(bool(path and poster_file(path).is_file())))
 
 
@@ -135,7 +135,7 @@ def review(handler, db, poster_file, background_on=None):
     ident = query_id(filters)
     _log('preview', query_id=ident, library=filters['library'], theme=filters['state'], poster=filters['poster'], matched=count)
     if count == 0:
-        if handler.headers.get("X-Themearr-Modal") == "1":
+        if handler.headers.get("X-Preludarr-Modal") == "1":
             return handler.send(200, json.dumps({"count": 0, "details": "No matching missing posters"}), "application/json")
         return _page(handler, '<!doctype html><html><body style="background:#19253a;color:white;font-family:Arial;padding:2rem"><h1>No missing posters match your filters</h1><p>No changes were made.</p><a style="color:#afceff" href="/">Return to Library Search</a></body></html>')
     token = secrets.token_urlsafe(32)
@@ -150,7 +150,7 @@ def review(handler, db, poster_file, background_on=None):
                        f"Theme status: {filters['state']}", f"Poster status: {filters['poster']}"])
     page = '''<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirm poster retry | Preludarr</title><style>body{background:#111c30;color:#f5f8ff;font:16px system-ui;margin:0;padding:40px 20px}.panel{max-width:740px;margin:auto;background:#1d2a42;border:1px solid #476186;border-radius:14px;padding:30px}p{line-height:1.5}button,.back{display:inline-block;background:#3867e7;color:white;border:0;border-radius:7px;padding:12px 18px;text-decoration:none;font-weight:700;cursor:pointer}.back{background:#44556c;color:#ffffff}small{color:#bfcde8}</style></head><body><main class="panel"><h1>Review filtered poster retry</h1><p><strong>%s missing posters</strong> match your filters across all pages.</p><p><small>%s</small></p><p>This only queues missing artwork. Downloading remains subject to Poster Recovery's existing rate limits; cached artwork and theme files will not be changed.</p><form method="post" action="/poster-filtered-confirm"><input type="hidden" name="token" value="%s"><button type="submit">Confirm: Queue %s missing posters</button></form><p><a class="back" href="/">Cancel — no changes</a></p></main></body></html>''' % (name(count),name(detail),name(token),name(count))
     off = background_on is not None and not background_on()  # 1.14.2: say so before queuing work that will not run
-    if handler.headers.get("X-Themearr-Modal") == "1":
+    if handler.headers.get("X-Preludarr-Modal") == "1":
         return handler.send(200, json.dumps({"count": count, "details": detail, "token": token, "background_off": off,
                                              "background_note": OFF_NOTE if off else ""}), "application/json")
     if off:
@@ -207,22 +207,22 @@ def outcome(handler, db, poster_file, paused, submit):
         with db() as conn:
             _prepare_jobs(conn)
             conn.execute(
-                'INSERT INTO themearr_poster_batches_v143 '
+                'INSERT INTO preludarr_poster_batches_v143 '
                 '(job,created,matched,queued,skipped,filter_id,library,theme,poster) '
                 'VALUES (?,?,?,?,?,?,?,?,?)',
                 (job_id,created,len(originally),queued,len(originally)-queued,ref,
                  f['library'],f['state'],f['poster']))
             conn.executemany(
-                'INSERT INTO themearr_poster_batch_paths_v143 (job,path) VALUES (?,?)',
+                'INSERT INTO preludarr_poster_batch_paths_v143 (job,path) VALUES (?,?)',
                 ((job_id,path) for path in queued_paths))
             # Keep the latest 100 requests; remove only V1.4.3's own old tracking.
             old = [r[0] for r in conn.execute(
-                'SELECT job FROM themearr_poster_batches_v143 '
+                'SELECT job FROM preludarr_poster_batches_v143 '
                 'ORDER BY created DESC, rowid DESC LIMIT -1 OFFSET 100')]
             if old:
-                conn.executemany('DELETE FROM themearr_poster_batch_paths_v143 WHERE job=?',
+                conn.executemany('DELETE FROM preludarr_poster_batch_paths_v143 WHERE job=?',
                                  ((name,) for name in old))
-                conn.executemany('DELETE FROM themearr_poster_batches_v143 WHERE job=?',
+                conn.executemany('DELETE FROM preludarr_poster_batches_v143 WHERE job=?',
                                  ((name,) for name in old))
     except Exception as exc:
         tracked = False
@@ -238,7 +238,7 @@ def outcome(handler, db, poster_file, paused, submit):
                          'library': f['library'], 'theme': f['state'],
                          'poster': f['poster']}
     _log('job_created',query_id=ref,queued=queued,status=('persisted' if tracked else 'memory_only'))
-    if handler.headers.get('X-Themearr-Modal') == '1':
+    if handler.headers.get('X-Preludarr-Modal') == '1':
         return handler.send(200, json.dumps({'queued': queued, 'skipped': len(originally) - queued, 'job': job_id, 'tracked': tracked}), 'application/json')
     return handler.send(200,'''<!doctype html><html><body style="background:#16243c;color:#eaf1ff;font-family:Arial;padding:2rem"><h1>Poster retry queued</h1><p><strong>%d</strong> missing posters queued for the existing rate-limited Poster Recovery worker.</p><p>%d skipped because their status or cache changed.</p><p><a style="color:#b7d7ff" href="/?view=activity#poster-recovery">View Poster Recovery</a></p></body></html>'''%(queued,len(originally)-queued),'text/html; charset=utf-8')
 
@@ -250,29 +250,29 @@ def log_result(path, status, provider='', reason=None):
 
 def _prepare_jobs(conn):
     # Tables hold tracking metadata only; no modifications to shows/posters schemas.
-    conn.execute('''CREATE TABLE IF NOT EXISTS themearr_poster_batches_v143 (
+    conn.execute('''CREATE TABLE IF NOT EXISTS preludarr_poster_batches_v143 (
        job TEXT PRIMARY KEY, created INTEGER NOT NULL, matched INTEGER NOT NULL,
        queued INTEGER NOT NULL, skipped INTEGER NOT NULL, filter_id TEXT NOT NULL,
        library TEXT NOT NULL, theme TEXT NOT NULL, poster TEXT NOT NULL)''')
-    conn.execute('''CREATE TABLE IF NOT EXISTS themearr_poster_batch_paths_v143 (
+    conn.execute('''CREATE TABLE IF NOT EXISTS preludarr_poster_batch_paths_v143 (
        job TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(job,path))''')
     conn.execute('CREATE INDEX IF NOT EXISTS poster_batch_paths_job_v143 '
-                 'ON themearr_poster_batch_paths_v143(job)')
+                 'ON preludarr_poster_batch_paths_v143(job)')
 
 
 def _has_job_tables(conn):
     row = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' "
-                       "AND name='themearr_poster_batches_v143'").fetchone()
+                       "AND name='preludarr_poster_batches_v143'").fetchone()
     return bool(row)
 
 
 def _job_record(job, conn):
     if _has_job_tables(conn):
-        row=conn.execute('SELECT * FROM themearr_poster_batches_v143 WHERE job=?',
+        row=conn.execute('SELECT * FROM preludarr_poster_batches_v143 WHERE job=?',
                          (job,)).fetchone()
         if row is not None:
             paths=[r[0] for r in conn.execute(
-                'SELECT path FROM themearr_poster_batch_paths_v143 WHERE job=?',(job,))]
+                'SELECT path FROM preludarr_poster_batch_paths_v143 WHERE job=?',(job,))]
             return {'job':job, 'created':row['created'], 'matched':row['matched'],
                     'queued':row['queued'],'skipped':row['skipped'],
                     'library':row['library'],'theme':row['theme'],'poster':row['poster'],
@@ -327,7 +327,7 @@ def status(handler, db, poster_file, query, busy_set, busy_lock, paused):
             if recent:
                 records=[]
                 if _has_job_tables(conn):
-                    for row in conn.execute('SELECT job FROM themearr_poster_batches_v143 '
+                    for row in conn.execute('SELECT job FROM preludarr_poster_batches_v143 '
                                             'ORDER BY created DESC, rowid DESC LIMIT 6'):
                         obj=_job_record(row['job'],conn)
                         if obj is not None:
@@ -365,36 +365,36 @@ def status(handler, db, poster_file, query, busy_set, busy_lock, paused):
 def modal_script():
     """Same-page popup, persistent Activity history, and reopenable queue progress."""
     return r'''<style>
-#themearr-poster-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,9,22,.78);display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
-#themearr-poster-modal[aria-hidden="false"]{display:flex}
-#themearr-poster-modal .poster-modal-card{background:#1b2942;color:#f2f6ff;border:1px solid #52709d;border-radius:14px;width:min(650px,100%);padding:24px;max-height:88vh;overflow:auto;box-shadow:0 20px 70px rgba(0,0,0,.6)}
-#themearr-poster-modal button{background:#386ce9;color:white;border:none;border-radius:6px;padding:11px 15px;font-weight:650;cursor:pointer;margin:6px 8px 4px 0}
-#themearr-poster-modal button.secondary{background:#42536b;color:#f2f6ff}
-#themearr-poster-modal button:disabled{opacity:.5;cursor:wait}
-#themearr-poster-modal .muted{color:#bacbe7;line-height:1.5}
-#themearr-poster-modal [role=status]{padding:10px 0;font-weight:600}
-#themearr-poster-queue{margin:18px 0}
-body.dashboard-view #themearr-poster-queue{display:none!important}
-#themearr-poster-queue .poster-job{padding:12px 0;border-top:1px solid #394966;line-height:1.5}
-#themearr-poster-queue .poster-job small{color:#b9c9df}
-#themearr-poster-queue button,#themearr-queue-reopen{background:#3468de;color:#fff;border:0;border-radius:6px;padding:9px 12px;font-weight:600;cursor:pointer}
+#preludarr-poster-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,9,22,.78);display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}
+#preludarr-poster-modal[aria-hidden="false"]{display:flex}
+#preludarr-poster-modal .poster-modal-card{background:#1b2942;color:#f2f6ff;border:1px solid #52709d;border-radius:14px;width:min(650px,100%);padding:24px;max-height:88vh;overflow:auto;box-shadow:0 20px 70px rgba(0,0,0,.6)}
+#preludarr-poster-modal button{background:#386ce9;color:white;border:none;border-radius:6px;padding:11px 15px;font-weight:650;cursor:pointer;margin:6px 8px 4px 0}
+#preludarr-poster-modal button.secondary{background:#42536b;color:#f2f6ff}
+#preludarr-poster-modal button:disabled{opacity:.5;cursor:wait}
+#preludarr-poster-modal .muted{color:#bacbe7;line-height:1.5}
+#preludarr-poster-modal [role=status]{padding:10px 0;font-weight:600}
+#preludarr-poster-queue{margin:18px 0}
+body.dashboard-view #preludarr-poster-queue{display:none!important}
+#preludarr-poster-queue .poster-job{padding:12px 0;border-top:1px solid #394966;line-height:1.5}
+#preludarr-poster-queue .poster-job small{color:#b9c9df}
+#preludarr-poster-queue button,#preludarr-queue-reopen{background:#3468de;color:#fff;border:0;border-radius:6px;padding:9px 12px;font-weight:600;cursor:pointer}
 /* V1.4.4: Responsive control alignment based on the actual Library Search panel,
    not the device screen (works for split desktop windows and expanded sidebars). */
-.themearr-poster-search-layout{container-type:inline-size}
-#themearr-poster-actionbar{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;box-sizing:border-box}
-#themearr-poster-actionbar>form{min-width:0;max-width:100%}
-#themearr-queue-reopen{flex:0 0 auto;white-space:nowrap;margin:0}
+.preludarr-poster-search-layout{container-type:inline-size}
+#preludarr-poster-actionbar{display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:100%;box-sizing:border-box}
+#preludarr-poster-actionbar>form{min-width:0;max-width:100%}
+#preludarr-queue-reopen{flex:0 0 auto;white-space:nowrap;margin:0}
 @container (min-width:950px){
-  #themearr-poster-actionbar{flex-direction:row;align-items:center;justify-content:space-between;gap:18px}
-  #themearr-poster-actionbar>form{flex:1 1 auto;max-width:calc(100% - 190px)}
-  #themearr-queue-reopen{margin-left:auto;margin-top:15px}
+  #preludarr-poster-actionbar{flex-direction:row;align-items:center;justify-content:space-between;gap:18px}
+  #preludarr-poster-actionbar>form{flex:1 1 auto;max-width:calc(100% - 190px)}
+  #preludarr-queue-reopen{margin-left:auto;margin-top:15px}
 }
-</style><div id="themearr-poster-modal" aria-hidden="true"><div class="poster-modal-card" role="dialog" aria-modal="true" aria-labelledby="poster-modal-title"><h2 id="poster-modal-title">Review poster retry</h2><p id="poster-modal-description" class="muted"></p><p id="poster-modal-progress" role="status" aria-live="polite"></p><div id="poster-modal-actions"><button id="poster-modal-confirm" type="button">Confirm retry</button><button id="poster-modal-close" class="secondary" type="button">Cancel — no changes</button></div></div></div>
+</style><div id="preludarr-poster-modal" aria-hidden="true"><div class="poster-modal-card" role="dialog" aria-modal="true" aria-labelledby="poster-modal-title"><h2 id="poster-modal-title">Review poster retry</h2><p id="poster-modal-description" class="muted"></p><p id="poster-modal-progress" role="status" aria-live="polite"></p><div id="poster-modal-actions"><button id="poster-modal-confirm" type="button">Confirm retry</button><button id="poster-modal-close" class="secondary" type="button">Cancel — no changes</button></div></div></div>
 <script>
 (function(){'use strict';
 document.addEventListener('DOMContentLoaded',function(){
 const form=document.querySelector('form[action="/poster-filtered-review"]');
-const modal=document.getElementById('themearr-poster-modal');
+const modal=document.getElementById('preludarr-poster-modal');
 if(!form||!modal)return;
 const title=document.getElementById('poster-modal-title');
 const description=document.getElementById('poster-modal-description');
@@ -402,22 +402,22 @@ const progress=document.getElementById('poster-modal-progress');
 const confirm=document.getElementById('poster-modal-confirm');
 const close=document.getElementById('poster-modal-close');
 let pendingToken=null,polling=null,activeJob=null,lastFocus=null,busy=false,historyPolling=null;
-const HEADERS={'X-Themearr-Modal':'1','Accept':'application/json'};
-const historyPanel=document.createElement('section');historyPanel.id='themearr-poster-queue';historyPanel.className='panel';
+const HEADERS={'X-Preludarr-Modal':'1','Accept':'application/json'};
+const historyPanel=document.createElement('section');historyPanel.id='preludarr-poster-queue';historyPanel.className='panel';
 const historyTitle=document.createElement('h2');historyTitle.textContent='Poster Queue';historyPanel.appendChild(historyTitle);
 const historyNote=document.createElement('p');historyNote.className='muted';historyNote.textContent='Recent filtered poster retries. Closing the popup does not cancel processing. History is shared across devices and restarts.';historyPanel.appendChild(historyNote);
-const historyEntries=document.createElement('div');historyEntries.id='themearr-poster-queue-jobs';historyPanel.appendChild(historyEntries);
+const historyEntries=document.createElement('div');historyEntries.id='preludarr-poster-queue-jobs';historyPanel.appendChild(historyEntries);
 const recovery=document.getElementById('poster-recovery');
 const activity=document.getElementById('activity-heading');
 if(recovery)recovery.insertAdjacentElement('afterend',historyPanel);
 else if(activity)activity.insertAdjacentElement('afterend',historyPanel);
-const reopen=document.createElement('button');reopen.type='button';reopen.id='themearr-queue-reopen';reopen.textContent='View Poster Queue';
+const reopen=document.createElement('button');reopen.type='button';reopen.id='preludarr-queue-reopen';reopen.textContent='View Poster Queue';
 reopen.title='Reopen the latest poster retry without queuing another request';
 // Keep both existing controls in one responsive row; moving the original form
 // preserves its data, submit listener, and single-use confirmation workflow.
 const searchPanel=form.closest('.panel');
-if(searchPanel)searchPanel.classList.add('themearr-poster-search-layout');
-const actionbar=document.createElement('div');actionbar.id='themearr-poster-actionbar';
+if(searchPanel)searchPanel.classList.add('preludarr-poster-search-layout');
+const actionbar=document.createElement('div');actionbar.id='preludarr-poster-actionbar';
 form.parentNode.insertBefore(actionbar,form);
 actionbar.appendChild(form);
 actionbar.appendChild(reopen);

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Themearr v0.9: read-only theme management browser."""
+"""Preludarr v0.9: read-only theme management browser."""
 
 import html
 import urllib.parse
@@ -91,7 +91,7 @@ def page(handler, roots, db, css):
         '.management-pagination{display:flex;gap:20px}',
         '</style></head><body>',
         full_sidebar('manage', fixed=True),  # V1.7.3 shared sidebar, Theme Management highlighted
-        '<div class="themearr-content"><main>',
+        '<div class="preludarr-content"><main>',
         '<div class="panel"><h2>🎧 Theme Management</h2>',
         '<p class="muted">Browse installed themes, preview audio,',
         ' and select replacement OP/ED tracks.</p>',
@@ -225,7 +225,7 @@ def page(handler, roots, db, css):
     return handler.send(200, "".join(output))
 
 
-# ===== THEMEARR V0.9 RECOVERABLE REMOVAL =====
+# ===== PRELUDARR V0.9 RECOVERABLE REMOVAL =====
 # Recovery archives are stored under each registered anime directory.
 # Each confirmation is tied to the logged-in browser session and file state.
 import os as _tm_os
@@ -238,7 +238,7 @@ import time as _tm_time
 import contextlib as _tm_contextlib
 from datetime import datetime as _tm_datetime, timezone as _tm_timezone
 
-_TM_RECOVERY_DIR = '.themearr-recovery'
+_TM_RECOVERY_DIR = '.preludarr-recovery'
 _TM_ARCHIVE_PATTERN = _tm_re.compile(r'theme-\d{8}T\d{6}Z-[a-f0-9]{32}\.mp3\Z')
 _TM_CONFIRMATIONS = {}
 _TM_CONFIRMATION_LOCK = _tm_threading.Lock()
@@ -275,15 +275,96 @@ def _tm_registered(folder_text, roots, db):
     return folder, str(row['name'])
 
 
+def _tm_recovery_name(folder_fd):
+    """1.20: an older release's .themearr-recovery becomes .preludarr-recovery on first use. If both exist, the old
+    folder's saved themes move into the new one (never overwriting) and the emptied old folder is removed. If that is
+    not possible (read-only library), the folder that holds saved themes keeps being used, so none is lost."""
+    old = __import__('legacy_names').OLD_RECOVERY_DIR
+    new_exists = _tm_is_dir(folder_fd, _TM_RECOVERY_DIR)
+    if not _tm_is_dir(folder_fd, old):
+        return _TM_RECOVERY_DIR
+    if not new_exists:
+        try:
+            _tm_os.rename(old, _TM_RECOVERY_DIR, src_dir_fd=folder_fd, dst_dir_fd=folder_fd)
+            return _TM_RECOVERY_DIR
+        except OSError:
+            return old
+    left = _tm_merge_recovery(folder_fd, old)
+    if left and not _tm_recovery_names(folder_fd, _TM_RECOVERY_DIR):
+        return old
+    return _TM_RECOVERY_DIR
+
+
+def _tm_is_dir(folder_fd, name):
+    try:
+        return _tm_stat.S_ISDIR(_tm_os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_mode)
+    except FileNotFoundError:
+        return False
+
+
+def _tm_exists(dir_fd, name):
+    try:
+        _tm_os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _tm_recovery_names(folder_fd, name):
+    try:
+        fd = _tm_os.open(name, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
+    except OSError:
+        return []
+    try:
+        with _tm_os.scandir(fd) as entries:
+            return [e.name for e in entries if _TM_ARCHIVE_PATTERN.fullmatch(e.name) and e.is_file(follow_symlinks=False)]
+    finally:
+        _tm_os.close(fd)
+
+
+def _tm_merge_recovery(folder_fd, old):
+    """Move saved themes from the old history folder into the new one without overwriting; returns how many stay."""
+    left = 0
+    try:
+        src = _tm_os.open(old, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
+    except OSError:
+        return len(_tm_recovery_names(folder_fd, old))
+    try:
+        dst = _tm_os.open(_TM_RECOVERY_DIR, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
+    except OSError:
+        _tm_os.close(src)
+        return len(_tm_recovery_names(folder_fd, old))
+    try:
+        for name in _tm_recovery_names(folder_fd, old):
+            if _tm_exists(dst, name):
+                left += 1  # the same name already exists in the new folder: keep both, never overwrite
+                continue
+            try:
+                _tm_os.link(name, name, src_dir_fd=src, dst_dir_fd=dst, follow_symlinks=False)  # fails if it exists
+                _tm_os.unlink(name, dir_fd=src)
+            except OSError:
+                left += 1
+        if not left:
+            try:
+                _tm_os.rmdir(old, dir_fd=folder_fd)
+            except OSError as error:  # something other than saved themes is still in it: leave the folder
+                print(f'Preludarr kept {old} ({type(error).__name__})', flush=True)
+    finally:
+        _tm_os.close(src)
+        _tm_os.close(dst)
+    return left
+
+
 @_tm_contextlib.contextmanager
 def _tm_recovery_fd(folder_fd, create=False):
+    name = _tm_recovery_name(folder_fd)
     if create:
         try:
-            _tm_os.mkdir(_TM_RECOVERY_DIR, 0o700, dir_fd=folder_fd)
+            _tm_os.mkdir(name, 0o700, dir_fd=folder_fd)
         except FileExistsError:
             pass
     fd = _tm_os.open(
-        _TM_RECOVERY_DIR,
+        name,
         _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW,
         dir_fd=folder_fd
     )
@@ -517,4 +598,4 @@ def perform_action(handler, roots, db, safe_open, verify_identity,
         return handler.send(409, 'Theme action cancelled: ' + str(exc), 'text/plain')
     finally:
         manual_lock.release()
-# ===== END THEMEARR V0.9 RECOVERABLE REMOVAL =====
+# ===== END PRELUDARR V0.9 RECOVERABLE REMOVAL =====

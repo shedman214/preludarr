@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Automatic theme.mp3 per user choice + "Recently added" (Themearr V1.7.3).
+"""Automatic theme.mp3 per user choice + "Recently added" (Preludarr V1.7.3).
 
 Settings → Media Management → Automatic Themes:
   * Off (default unless the Docker AUTO_DOWNLOAD=true was already set),
@@ -9,7 +9,7 @@ Plus: how many installs per scan and how often scans run. Installs always go thr
 automatic path (Original Matching + year checks, atomic no-overwrite install): an existing theme.mp3 is
 never replaced and every folder keeps exactly one theme.mp3.
 
-"Recently added" uses a separate table show_added(path, added, baseline); older Themearr versions ignore
+"Recently added" uses a separate table show_added(path, added, baseline); older Preludarr versions ignore
 it, so rolling back is safe. Titles already in the library when V1.7.3 first starts are the baseline
 (their real arrival date is unknown and is not guessed); every folder found afterwards gets its date.
 """
@@ -20,7 +20,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-FILE = 'themearr_auto.json'
+FILE = 'preludarr_auto.json'
 MODES = {'off': 'Off', 'new': 'New titles only', 'all': 'All missing titles'}
 _STATE = {'config': None, 'defaults': {}}
 

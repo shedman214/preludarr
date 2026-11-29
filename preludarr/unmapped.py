@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Settings → Media Management → Unmapped Folders + Match / Import (Themearr V1.7.3, Feature 16 part 2).
+"""Settings → Media Management → Unmapped Folders + Match / Import (Preludarr V1.7.3, Feature 16 part 2).
 
-A folder in a root folder is *mapped* when Themearr knows its anime for sure: it already has a theme.mp3, or
+A folder in a root folder is *mapped* when Preludarr knows its anime for sure: it already has a theme.mp3, or
 the user confirmed its AnimeThemes entry (Match / Import here, or "Remember this anime" in the Theme Browser —
-same storage, themearr_v4_matches.json). Everything else is *unmapped*: not scanned yet, or no confirmed identity.
+same storage, preludarr_v4_matches.json). Everything else is *unmapped*: not scanned yet, or no confirmed identity.
 
 Suggestions per folder: Original Matching first (unchanged engine, same year checks as automatic installs), then
-AniDB identification. Nothing is accepted automatically. Match / Import only registers the folder in Themearr's
+AniDB identification. Nothing is accepted automatically. Match / Import only registers the folder in Preludarr's
 library (if it isn't yet) and remembers the chosen AnimeThemes entry; it never installs audio and never creates,
 renames, moves or deletes anything on disk.
 """
@@ -129,7 +129,7 @@ def match(app, path, slug):
     with app.db() as c:
         known = c.execute('SELECT 1 FROM shows WHERE path=?', (str(folder),)).fetchone()
     imported = False
-    if not known:  # Import = register the existing folder in Themearr's library (records only)
+    if not known:  # Import = register the existing folder in Preludarr's library (records only)
         theme = folder / 'theme.mp3'
         state = 'installed' if theme.is_file() and theme.stat().st_size > 0 else 'missing'
         app.save(folder, label, folder.name, state, 'Existing theme' if state == 'installed' else '')

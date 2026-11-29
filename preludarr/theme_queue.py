@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Bulk Theme Queue (Themearr V1.9.0).
+"""Bulk Theme Queue (Preludarr V1.9.0).
 
 A  Choose   — add titles from the library filters (missing / needs review / recently added / library / search).
-B  Dry run  — in the background, one title at a time, find the theme Themearr WOULD install (nothing is installed):
+B  Dry run  — in the background, one title at a time, find the theme Preludarr WOULD install (nothing is installed):
               a remembered match or Original Matching on AnimeThemes (unchanged rules: exact title + year checks),
               then — only if AnimeThemes has nothing — enabled secondary sources (always flagged for review).
 C  Approve  — the user approves all or selected proposals; installs run one at a time (Pause / Resume / Cancel)
@@ -158,7 +158,7 @@ def wake(app):
     with _START_LOCK:
         t = _STATE['thread']
         if t is None or not t.is_alive():
-            _STATE['thread'] = threading.Thread(target=_worker, args=(app,), daemon=True, name='themearr-queue')
+            _STATE['thread'] = threading.Thread(target=_worker, args=(app,), daemon=True, name='preludarr-queue')
             _STATE['thread'].start()
 
 
@@ -282,7 +282,7 @@ def page(app, handler):
     tab_count = lambda k: sum(n.get(s, 0) for s in {'review': ['proposed'], 'waiting': ['queued', 'searching', 'approved', 'installing'],  # noqa: E731
                                                      'done': ['installed'], 'attention': ['no_match', 'failed'], 'other': ['skipped', 'cancelled']}[k])
     parts = ['<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Theme Queue - Preludarr</title><style>',
-             app.CSS, '</style></head><body>', app.full_sidebar('queue', fixed=True), '<div class="themearr-content"><main>',
+             app.CSS, '</style></head><body>', app.full_sidebar('queue', fixed=True), '<div class="preludarr-content"><main>',
              '<section class="panel"><h1 style="margin:0 0 6px">🧾 Theme Queue</h1>',
              '<p class="muted">Install themes for many titles at once. Step 1: add titles (Dashboard → Library Search → <em>Queue themes</em>). '
              'Step 2: Preludarr looks up what it would install — nothing is installed yet. Step 3: you approve. Installs then run one at a time; '

@@ -18,9 +18,8 @@ def enabled():
                 return value
     except (OSError, ValueError, AttributeError):
         pass
-    return os.getenv('THEMEARR_MANUAL_INSTALL_ENABLED',
-                     os.getenv('SPLICARR_MANUAL_INSTALL_ENABLED',
-                               os.getenv('PRELUDARR_MANUAL_INSTALL_ENABLED', '0'))) == '1'
+    # older names still work: THEMEARR_* wins, then SPLICARR_*, as before 1.20
+    return __import__('legacy_names').env('MANUAL_INSTALL_ENABLED', '0') == '1'
 
 
 def save(value):

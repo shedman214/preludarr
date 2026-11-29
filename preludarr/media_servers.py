@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Themearr Smart Matching V4 and targeted Media Servers V1.
+"""Preludarr Smart Matching V4 and targeted Media Servers V1.
 
 Ships as /app/media_servers.py. No install/download code is changed here.
-All mutating routes must be invoked *after* Themearr's auth.post(handler).
+All mutating routes must be invoked *after* Preludarr's auth.post(handler).
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ _ITEM_ID = re.compile(r'[A-Za-z0-9-]{1,80}\Z')
 
 
 def _path(config, kind):
-    return Path(config) / ('themearr_v4_matches.json' if kind == 'matches' else 'themearr_media_servers_v1.json')
+    return Path(config) / ('preludarr_v4_matches.json' if kind == 'matches' else 'preludarr_media_servers_v1.json')
 
 
 def _read(config, kind):
@@ -62,7 +62,7 @@ def _write(config, kind, document):
     content = json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2).encode('utf-8')
     if len(content) > 1_000_000:
         raise ValueError('Settings limit exceeded')
-    filename = '.themearr-settings-' + secrets.token_hex(12)
+    filename = '.preludarr-settings-' + secrets.token_hex(12)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, 'O_NOFOLLOW'):
         flags |= os.O_NOFOLLOW
@@ -401,7 +401,7 @@ def _call(server, method, path, *, timeout=5, data=None, limit=None):
         headers['X-Plex-Token'] = token
     elif kind == 'jellyfin':
         headers['Authorization'] = ('MediaBrowser Client="Preludarr", Device="Server", '
-                                    'DeviceId="themearr-connect-v3", Version="3.0", '
+                                    'DeviceId="' + __import__('legacy_names').MEDIA_SERVER_DEVICE_ID + '", Version="3.0", '
                                     'Token="' + token + '"')
     else:
         headers['X-Emby-Token'] = token
@@ -528,7 +528,7 @@ input:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #8bdc
 small{color:var(--muted)}.notice{border-left:3px solid var(--accent);background:#23344d;padding:11px 13px;border-radius:6px;line-height:1.5}
 @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:760px){.shell{display:block}.side{width:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px}.brand{padding:5px}.side-title{padding:6px}.navitem{display:inline-block}.main{padding:22px 16px 50px}.grid{grid-template-columns:1fr}.choice-grid{grid-template-columns:1fr}.mapping-row{grid-template-columns:1fr}.dialog{padding:16px}}
 
-/* Themearr Connect V2 — clean white/black high-contrast controls */
+/* Preludarr Connect V2 — clean white/black high-contrast controls */
 .connection,.panel,.dialog{color:#fff}
 .conn-name,.panel h2,.heading,.dialog h2{color:#fff}
 .intro,.muted,.stats,.stats strong,.field,.field span,small,.notice,.crumb,.check span{color:#fff}

@@ -19,7 +19,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-FILE = 'themearr_updates.json'
+FILE = 'preludarr_updates.json'
 REPO = os.environ.get('PRELUDARR_UPDATE_REPO') or os.environ.get('SPLICARR_UPDATE_REPO') or 'shedman214/preludarr'
 API = 'https://api.github.com/repos/{repo}/releases?per_page=30'
 INTERVAL = 24 * 3600

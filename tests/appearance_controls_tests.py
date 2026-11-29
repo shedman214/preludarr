@@ -15,8 +15,8 @@ picker = (repo/'preludarr/poster_manual.py').read_text(encoding='utf-8')
 filters = (repo/'preludarr/poster_filters.py').read_text(encoding='utf-8')
 def rule(source, selector):
     return selector + '{' + re.search(re.escape(selector) + r'\{([^{}]*)\}', source).group(1) + '}'
-modal_base = '#themearr-poster-modal button'
-modal_secondary = '#themearr-poster-modal button.secondary'
+modal_base = '#preludarr-poster-modal button'
+modal_secondary = '#preludarr-poster-modal button.secondary'
 primary = 'html body main .tm-btn.tm-btn.tm-btn.tm-primary'
 secondary = 'html body main .tm-btn.tm-btn.tm-btn.tm-secondary'
 sources = [(poster_filters.modal_script(), modal_base), (poster_filters.modal_script(), modal_secondary),

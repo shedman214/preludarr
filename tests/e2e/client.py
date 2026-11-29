@@ -42,7 +42,7 @@ def req(method, path, body=None, headers=None, auth=True, origin=ORIGIN, timeout
     r = c.getresponse()
     data = r.read()
     for k, v in r.getheaders():
-        if k.lower() == 'set-cookie' and v.startswith('themearr_session=') and 'Max-Age=0' not in v:
+        if k.lower() == 'set-cookie' and v.startswith('preludarr_session=') and 'Max-Age=0' not in v:
             cookie = v.split(';', 1)[0]
     c.close()
     return r.status, dict((k.lower(), v) for k, v in r.getheaders()), data

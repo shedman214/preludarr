@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Settings → General: Host, Security (API key) and Logging (Themearr V1.9.7, Radarr-style; user 2026-10-27).
+"""Settings → General: Host, Security (API key) and Logging (Preludarr V1.9.7, Radarr-style; user 2026-10-27).
 
-Settings live in /config/themearr_general.json (0600); the API key in /config/themearr_api_key (0600).
-Only things that make sense for Themearr in Docker are editable: bind address, port and SSL are controlled by the
-Unraid template / reverse proxy and are shown read-only. Authentication is always required (Themearr can be
+Settings live in /config/preludarr_general.json (0600); the API key in /config/preludarr_api_key (0600).
+Only things that make sense for Preludarr in Docker are editable: bind address, port and SSL are controlled by the
+Unraid template / reverse proxy and are shown read-only. Authentication is always required (Preludarr can be
 reachable from the internet through a tunnel), and outgoing HTTPS certificate checks are always on.
 """
 import hmac
@@ -18,8 +18,8 @@ import secrets
 import urllib.parse
 from pathlib import Path
 
-FILE = 'themearr_general.json'
-KEY_FILE = 'themearr_api_key'
+FILE = 'preludarr_general.json'
+KEY_FILE = 'preludarr_api_key'
 DEFAULTS = {'instance_name': 'Preludarr', 'allowed_hosts': [], 'trusted_proxies': [], 'log_level': 'info', 'log_max_mb': 2, 'log_keep': 5,
             'api_scan': False, 'api_query_keys': False}  # 1.12: new installs are read-only (scans need explicit permission); ?apikey= off (header only)
 _HOST = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\[[0-9a-f:]+\])(?::[0-9]{1,5})?')
@@ -51,8 +51,8 @@ def settings():
         if not path.is_symlink():
             saved = json.loads(path.read_text())
             name = str(saved.get('instance_name') or '').strip()
-            if 1 <= len(name) <= 40 and re.fullmatch(r"[\w .'()-]+", name) and name not in ('Themearr', 'Splicarr'):
-                data['instance_name'] = name  # a saved old default name (Themearr, Preludarr) now shows Preludarr; custom names are kept
+            if 1 <= len(name) <= 40 and re.fullmatch(r"[\w .'()-]+", name) and name not in ('Themearr', 'Splicarr', 'Preludarr'):
+                data['instance_name'] = name  # a saved old default name (Themearr, Splicarr) now shows Preludarr; custom names are kept
             data['allowed_hosts'] = [h for h in saved.get('allowed_hosts', [])[:10] if isinstance(h, str) and _HOST.fullmatch(h)]
             data['trusted_proxies'] = [p for p in saved.get('trusted_proxies', [])[:10] if isinstance(p, str) and _net(p)]
             if saved.get('log_level') in ('info', 'debug', 'trace'):

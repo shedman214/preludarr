@@ -47,7 +47,7 @@ check('Menu button inside the sidebar, labelled, controls it, starts closed', 'i
 check('Drawer script: toggle, Escape, backdrop, resize, focus', all(x in side for x in ('aria-expanded', '"Escape"', '.tm-scrim', '"resize"', 'f.focus()')))
 check('Drawer only below 1100px; hidden drawer links are not tabbable', '@media(max-width:1100px){' in side and 'visibility:hidden' in side and 'aside.tm-full.tm-open{left:0;visibility:visible' in side)
 check('Desktop: menu button hidden', '.tm-menu-btn,.tm-scrim{display:none}' in side)
-check('Fixed sidebar pages get full width on tablets', '.tm-fixed~.themearr-content{margin-left:0!important}' in side)
+check('Fixed sidebar pages get full width on tablets', '.tm-fixed~.preludarr-content{margin-left:0!important}' in side)
 check('Respects reduced motion', 'prefers-reduced-motion' in side)
 check('No inline event handlers (System pages allow only nonce scripts)', not re.search(r'\son(click|keydown)=', side))
 

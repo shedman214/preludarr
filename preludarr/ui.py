@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Shared visual language for Settings and System pages (Themearr V1.9.8, user design brief 2026-10-27).
+"""Shared visual language for Settings and System pages (Preludarr V1.9.8, user design brief 2026-10-27).
 
 Loaded LAST in <head> of Settings/System pages so it consistently overrides the older per-page styles
 (incl. the "Connect V2" all-white rules). Keeps the logo, dark navy identity and every existing feature.
@@ -17,7 +17,7 @@ DANGER = re.compile(r'^(?:[✕×🗑]|🔄\s*regenerate|(?:remove|delete|disconn
 SETTINGS_PATHS = ('/settings', '/media-management', '/media-servers', '/download-clients', '/connect/', '/system', '/library-health', '/media-server')
 
 UI_CSS = """<style id="tm-ui">
-/* ---- Themearr UI tokens (V1.9.8) ---- */
+/* ---- Preludarr UI tokens (V1.9.8) ---- */
 :root{--tm-bg:#0f1727;--tm-card:#1b2840;--tm-card2:#22324f;--tm-line:#36486a;--tm-text:#eef4ff;--tm-muted:#b4c4dc;
  --tm-accent:#4f8ff7;--tm-accent2:#3a77df;--tm-danger:#c2475a;--tm-ok:#2f8f5b;--tm-warn:#c9902f;--tm-focus:#8fc1ff;--tm-radius:12px;--tm-pad:22px;--tm-content:1320px}
 html body{background:var(--tm-bg)}
