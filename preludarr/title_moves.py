@@ -119,7 +119,7 @@ def forget(app, olds):
             c.execute("DELETE FROM shows WHERE path=? AND state='unavailable'", (p,))
             for table in ('title_availability', 'theme_retry'):
                 if table in tables:
-                    c.execute(f'DELETE FROM {table} WHERE path=?', (p,))
+                    c.execute(f'DELETE FROM {table} WHERE path=?', (p,))  # nosec B608 - table names are the fixed tuple above
     if chosen:
         app.event('Root folders', 'old titles forgotten', f'{len(chosen)} title(s) whose folders are gone were removed from the library list')
     return len(chosen)
