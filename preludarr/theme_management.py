@@ -327,8 +327,12 @@ def _tm_merge_recovery(folder_fd, old):
     left = 0
     try:
         src = _tm_os.open(old, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
+    except OSError:
+        return len(_tm_recovery_names(folder_fd, old))
+    try:
         dst = _tm_os.open(_TM_RECOVERY_DIR, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
     except OSError:
+        _tm_os.close(src)
         return len(_tm_recovery_names(folder_fd, old))
     try:
         for name in _tm_recovery_names(folder_fd, old):

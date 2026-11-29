@@ -138,6 +138,28 @@ os.link(half / 'themearr-youtube-cookies.txt', half / 'preludarr-youtube-cookies
 n.migrate_config(half, log=lambda m: None)
 check('A move that stopped halfway is finished (one file, one link)', not (half / 'themearr-youtube-cookies.txt').exists()
       and os.stat(half / 'preludarr-youtube-cookies.txt').st_nlink == 1)
+ro = work / 'ro'
+ro.mkdir()
+(ro / 'themearr_auto.json').write_text('{}')
+os.link(ro / 'themearr_auto.json', ro / 'preludarr_auto.json')
+real_unlink = os.unlink
+
+
+def read_only(*a, **k):
+    raise OSError(errno.EROFS, 'Read-only file system')
+
+
+os.unlink = read_only
+try:
+    ro_log = []
+    n.migrate_config(ro, log=ro_log.append)
+    ro_ok = True
+except OSError:
+    ro_ok = False
+finally:
+    os.unlink = real_unlink
+check('On a read-only config folder an unfinished move is reported, never a crash',
+      ro_ok and (ro / 'preludarr_auto.json').exists() and any('Could not remove' in m for m in ro_log))
 nolink = work / 'nolink'
 nolink.mkdir()
 (nolink / 'themearr_public_url.json').write_text('{"url": "https://x.example.org"}')

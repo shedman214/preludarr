@@ -84,8 +84,11 @@ def migrate_config(config, log=print):
             continue
         if target.exists() or target.is_symlink():
             if not target.is_symlink() and os.path.samefile(source, target):
-                os.unlink(source)  # a move stopped between its two steps: finish it
-                renamed.append(new)
+                try:
+                    os.unlink(source)  # a move stopped between its two steps: finish it
+                    renamed.append(new)
+                except OSError as error:  # read-only config: the new name works; the extra link stays
+                    log(f'Could not remove the old name {old}: {error}')
             else:
                 log(f'Kept {old}: {new} already exists (nothing was overwritten)')
             continue
