@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """1.20: installs from before the rename (when the app was called Themearr) keep every setting, sign-in account,
 table, theme history folder and backup. Offline; fixture data only."""
+import errno
 import json
 import os
 import sqlite3
@@ -102,15 +103,58 @@ finally:
 check('An older theme history folder is renamed on first use, with its saved themes',
       first == '.preludarr-recovery' and (show / '.preludarr-recovery' / 'saved.mp3').read_bytes() == b'ID3'
       and not (show / '.themearr-recovery').exists())
-locked = work / 'anime' / 'Locked'
-(locked / '.themearr-recovery').mkdir(parents=True)
-(locked / '.preludarr-recovery').mkdir()
-fd = os.open(locked, os.O_RDONLY | os.O_DIRECTORY)
+A1 = 'theme-20261001T000000Z-' + 'a' * 32 + '.mp3'
+A2 = 'theme-20261101T000000Z-' + 'b' * 32 + '.mp3'
+both = work / 'anime' / 'Both'
+(both / '.themearr-recovery').mkdir(parents=True, mode=0o700)
+(both / '.preludarr-recovery').mkdir(mode=0o700)
+(both / '.themearr-recovery' / A1).write_bytes(b'old')
+(both / '.preludarr-recovery' / A2).write_bytes(b'new')
+check('If both history folders exist, the old saved themes join the new folder and both are listed',
+      tm._tm_archives(both) == [A2, A1] and (both / '.preludarr-recovery' / A1).read_bytes() == b'old'
+      and not (both / '.themearr-recovery').exists())
+clash = work / 'anime' / 'Clash'
+(clash / '.themearr-recovery').mkdir(parents=True, mode=0o700)
+(clash / '.preludarr-recovery').mkdir(mode=0o700)
+(clash / '.themearr-recovery' / A1).write_bytes(b'old')
+(clash / '.preludarr-recovery' / A1).write_bytes(b'new')
+check('A saved theme with the same name is never overwritten; the old folder keeps it',
+      tm._tm_archives(clash) == [A1] and (clash / '.preludarr-recovery' / A1).read_bytes() == b'new'
+      and (clash / '.themearr-recovery' / A1).read_bytes() == b'old')
+only_old = work / 'anime' / 'OnlyOld'
+(only_old / '.themearr-recovery').mkdir(parents=True, mode=0o700)
+(only_old / '.preludarr-recovery').mkdir(mode=0o700)
+(only_old / '.themearr-recovery' / A1).write_bytes(b'old')
+os.chmod(only_old / '.preludarr-recovery', 0o500)  # the new folder cannot take files (as on a read-only library)
+listed = tm._tm_archives(only_old)
+os.chmod(only_old / '.preludarr-recovery', 0o700)
+check('If the themes cannot be moved, the folder that holds them keeps being used', os.geteuid() == 0 or listed == [A1], listed)
+
+# ------------------------------------------------------------------ interrupted or link-less moves ----
+half = work / 'half'
+half.mkdir()
+(half / 'themearr-youtube-cookies.txt').write_text('cookie')
+os.link(half / 'themearr-youtube-cookies.txt', half / 'preludarr-youtube-cookies.txt')  # stopped between link and unlink
+n.migrate_config(half, log=lambda m: None)
+check('A move that stopped halfway is finished (one file, one link)', not (half / 'themearr-youtube-cookies.txt').exists()
+      and os.stat(half / 'preludarr-youtube-cookies.txt').st_nlink == 1)
+nolink = work / 'nolink'
+nolink.mkdir()
+(nolink / 'themearr_public_url.json').write_text('{"url": "https://x.example.org"}')
+real_link = os.link
+
+
+def refuse(*a, **k):
+    raise OSError(errno.EOPNOTSUPP, 'Operation not supported')
+
+
+os.link = refuse
 try:
-    check('If a Preludarr history folder already exists it is used and the old one is left alone',
-          tm._tm_recovery_name(fd) == '.preludarr-recovery' and (locked / '.themearr-recovery').is_dir())
+    n.migrate_config(nolink, log=lambda m: None)
 finally:
-    os.close(fd)
+    os.link = real_link
+check('Where hard links are not supported, the file is simply renamed', not (nolink / 'themearr_public_url.json').exists()
+      and json.loads((nolink / 'preludarr_public_url.json').read_text())['url'] == 'https://x.example.org')
 check('Theme history folders from older releases are still found', "OLD_RECOVERY_DIR" in src['theme_management.py']
       and n.OLD_RECOVERY_DIR == '.themearr-recovery')
 check('Only legacy_names.py spells the old stored names',

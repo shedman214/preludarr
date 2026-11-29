@@ -276,25 +276,79 @@ def _tm_registered(folder_text, roots, db):
 
 
 def _tm_recovery_name(folder_fd):
-    """1.20: an older release's .themearr-recovery becomes .preludarr-recovery on first use; if the folder can't be
-    renamed (read-only library, a new one already exists) the old one keeps being used, so no saved theme is lost."""
+    """1.20: an older release's .themearr-recovery becomes .preludarr-recovery on first use. If both exist, the old
+    folder's saved themes move into the new one (never overwriting) and the emptied old folder is removed. If that is
+    not possible (read-only library), the folder that holds saved themes keeps being used, so none is lost."""
     old = __import__('legacy_names').OLD_RECOVERY_DIR
-    try:
-        _tm_os.stat(_TM_RECOVERY_DIR, dir_fd=folder_fd, follow_symlinks=False)
+    new_exists = _tm_is_dir(folder_fd, _TM_RECOVERY_DIR)
+    if not _tm_is_dir(folder_fd, old):
         return _TM_RECOVERY_DIR
-    except FileNotFoundError:
-        pass
-    try:
-        item = _tm_os.stat(old, dir_fd=folder_fd, follow_symlinks=False)
-    except FileNotFoundError:
-        return _TM_RECOVERY_DIR
-    if not _tm_stat.S_ISDIR(item.st_mode):
-        return _TM_RECOVERY_DIR
-    try:
-        _tm_os.rename(old, _TM_RECOVERY_DIR, src_dir_fd=folder_fd, dst_dir_fd=folder_fd)
-        return _TM_RECOVERY_DIR
-    except OSError:
+    if not new_exists:
+        try:
+            _tm_os.rename(old, _TM_RECOVERY_DIR, src_dir_fd=folder_fd, dst_dir_fd=folder_fd)
+            return _TM_RECOVERY_DIR
+        except OSError:
+            return old
+    left = _tm_merge_recovery(folder_fd, old)
+    if left and not _tm_recovery_names(folder_fd, _TM_RECOVERY_DIR):
         return old
+    return _TM_RECOVERY_DIR
+
+
+def _tm_is_dir(folder_fd, name):
+    try:
+        return _tm_stat.S_ISDIR(_tm_os.stat(name, dir_fd=folder_fd, follow_symlinks=False).st_mode)
+    except FileNotFoundError:
+        return False
+
+
+def _tm_exists(dir_fd, name):
+    try:
+        _tm_os.stat(name, dir_fd=dir_fd, follow_symlinks=False)
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def _tm_recovery_names(folder_fd, name):
+    try:
+        fd = _tm_os.open(name, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
+    except OSError:
+        return []
+    try:
+        with _tm_os.scandir(fd) as entries:
+            return [e.name for e in entries if _TM_ARCHIVE_PATTERN.fullmatch(e.name) and e.is_file(follow_symlinks=False)]
+    finally:
+        _tm_os.close(fd)
+
+
+def _tm_merge_recovery(folder_fd, old):
+    """Move saved themes from the old history folder into the new one without overwriting; returns how many stay."""
+    left = 0
+    try:
+        src = _tm_os.open(old, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
+        dst = _tm_os.open(_TM_RECOVERY_DIR, _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW, dir_fd=folder_fd)
+    except OSError:
+        return len(_tm_recovery_names(folder_fd, old))
+    try:
+        for name in _tm_recovery_names(folder_fd, old):
+            if _tm_exists(dst, name):
+                left += 1  # the same name already exists in the new folder: keep both, never overwrite
+                continue
+            try:
+                _tm_os.link(name, name, src_dir_fd=src, dst_dir_fd=dst, follow_symlinks=False)  # fails if it exists
+                _tm_os.unlink(name, dir_fd=src)
+            except OSError:
+                left += 1
+        if not left:
+            try:
+                _tm_os.rmdir(old, dir_fd=folder_fd)
+            except OSError as error:  # something other than saved themes is still in it: leave the folder
+                print(f'Preludarr kept {old} ({type(error).__name__})', flush=True)
+    finally:
+        _tm_os.close(src)
+        _tm_os.close(dst)
+    return left
 
 
 @_tm_contextlib.contextmanager

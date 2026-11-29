@@ -9,6 +9,7 @@ Themearr) have settings files and database tables with the old name; they keep w
 
 This module is the one place in the app that still has to spell the old name.
 """
+import errno
 import os
 import threading
 from pathlib import Path
@@ -48,6 +49,9 @@ MEDIA_SERVER_DEVICE_ID = 'themearr-connect-v3'
 # the format tag inside system backups made before 1.20
 OLD_BACKUP_SCHEMA = 'themearr.system-backup.v1'
 
+# filesystems (or mounts) that refuse hard links
+_NO_HARD_LINKS = {errno.EPERM, errno.EXDEV, errno.EMLINK, errno.EOPNOTSUPP, errno.ENOTSUP, errno.ENOSYS}
+
 _tables_done = False
 _tables_lock = threading.Lock()
 
@@ -79,14 +83,24 @@ def migrate_config(config, log=print):
         if source.is_symlink() or not source.is_file():
             continue
         if target.exists() or target.is_symlink():
-            log(f'Kept {old}: {new} already exists (nothing was overwritten)')
+            if not target.is_symlink() and os.path.samefile(source, target):
+                os.unlink(source)  # a move stopped between its two steps: finish it
+                renamed.append(new)
+            else:
+                log(f'Kept {old}: {new} already exists (nothing was overwritten)')
             continue
         try:
-            os.link(source, target)  # fails instead of replacing a file that appeared meanwhile
-            os.unlink(source)
+            try:
+                os.link(source, target)  # fails instead of replacing a file that appeared meanwhile
+            except OSError as error:
+                if error.errno not in _NO_HARD_LINKS:
+                    raise
+                os.rename(source, target)  # a filesystem without hard links: a plain rename (checked just above)
+            else:
+                os.unlink(source)
             renamed.append(new)
         except OSError as error:
-            log(f'Could not rename {old} to {new}: {error}')
+            log(f'Could not rename {old} to {new}: {error}. Preludarr will not read the old file; rename it by hand.')
     for old, new in CONFIG_DIRS.items():
         source, target = root / old, root / new
         if source.is_symlink() or not source.is_dir():
