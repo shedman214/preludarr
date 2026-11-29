@@ -410,6 +410,7 @@ def page(app, handler):
                   '<label class="check"><input type="checkbox" name="confirm" value="1" required> Move the saved data from ', _e(o['old']), ' to ', _e(o['root']), '</label> ',
                   '<button type="submit">Reconnect</button></form>',
                   '<p class="muted">Only Preludarr’s own records change — nothing on disk is touched. Titles keep their current installed / missing state.</p></section>']
+    parts += _renamed_panel(app)
     parts += ['<section class="panel"><h2>Root Folders</h2><div class="rf-table" role="table" aria-label="Root folders">',
               '<div class="rf-row rf-head" role="row"><span role="columnheader">Path</span><span role="columnheader">Type</span>'
               '<span role="columnheader">Free Space</span><span role="columnheader">Title folders</span>'
@@ -496,6 +497,41 @@ def _summary(counts):
     return ', '.join(parts) or 'nothing needed moving'
 
 
+def _renamed_panel(app):
+    """1.20.1: titles whose folder was renamed in place, and old titles whose folder is gone."""
+    try:
+        found = __import__('title_moves').candidates(app)
+    except Exception:
+        return []
+    pairs, ambiguous, gone = found['pairs'], found['ambiguous'], found['gone']
+    if not (pairs or ambiguous or gone):
+        return []
+    rel = lambda p: Path(p).name  # noqa: E731
+    parts = ['<section class="panel rf-renamed"><h2>Renamed title folders</h2>']
+    if pairs:
+        parts += ['<p><strong>', f'{len(pairs):,}', '</strong> title folder(s) were renamed or moved to another root folder of the same kind (for example ',
+                  '<code>', _e(rel(pairs[0][0])), '</code> → <code>', _e(rel(pairs[0][1])), '</code>). Their saved data '
+                  '(matches, theme history, posters, ids, media-server mappings) still belongs to the old name.</p>',
+                  '<details><summary>Show the renamed folders</summary><ul>',
+                  *[f'<li><code>{_e(rel(o))}</code> → <code>{_e(rel(n))}</code></li>' for o, n in pairs[:200]],
+                  '</ul></details>',
+                  '<form method="post" action="/media-management/renamed">',
+                  '<label class="check"><input type="checkbox" name="confirm" value="1" required> Move the saved data to the new folder names</label> ',
+                  '<button type="submit">Reconnect renamed folders</button></form>',
+                  '<p class="muted">Only certain matches are listed: the same title once years and ID tags are ignored, in the same root folder or else one other root folder of the same kind, '
+                  'with no conflicting year or provider ID. Where the new folder already has its own data, that data is kept. Nothing on disk is touched.</p>']
+    if ambiguous:
+        parts += ['<p><strong>', f'{len(ambiguous):,}', '</strong> old title(s) look renamed but could match more than one folder, or their year or IDs disagree. '
+                  'They are left alone:</p><ul>', *[f'<li><code>{_e(rel(o))}</code></li>' for o in ambiguous[:50]], '</ul>']
+    if gone:
+        parts += ['<p><strong>', f'{len(gone):,}', '</strong> old title(s) have no folder any more and no renamed folder was found.</p>',
+                  '<details><summary>Show them</summary><ul>', *[f'<li><code>{_e(o)}</code></li>' for o in gone[:200]], '</ul></details>',
+                  '<form method="post" action="/media-management/forget-gone">',
+                  '<label class="check"><input type="checkbox" name="confirm" value="1" required> Remove these old titles from the library list</label> ',
+                  '<button type="submit">Forget old titles</button></form>']
+    return parts + ['</section>']
+
+
 def post(app, handler, redirect):
     route = urllib.parse.urlsplit(handler.path).path
     try:
@@ -522,6 +558,16 @@ def post(app, handler, redirect):
                 raise ValueError('That old location is no longer waiting to be reconnected.')
             counts = __import__('path_moves').remap(app, old, root)
             msg = 'Saved data from %s reconnected to %s (%s).' % (old, root, _summary(counts))
+        elif route == '/media-management/renamed':
+            if f('confirm') != '1':
+                raise ValueError('Tick the confirmation box to reconnect the renamed folders.')
+            n = __import__('title_moves').reconnect(app)
+            msg = '%d renamed title folder(s) reconnected; their saved data now belongs to the new folder names.' % n
+        elif route == '/media-management/forget-gone':
+            if f('confirm') != '1':
+                raise ValueError('Tick the confirmation box to forget the old titles.')
+            n = __import__('title_moves').forget(app, __import__('title_moves').candidates(app)['gone'])
+            msg = '%d old title(s) removed from the library list. Nothing on disk was changed.' % n
         elif route == '/media-management/remove':
             if f('confirm') != '1':
                 raise ValueError('Tick “I understand” to remove the root folder.')

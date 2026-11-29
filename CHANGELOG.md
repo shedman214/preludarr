@@ -9,6 +9,18 @@ Versions follow [Semantic Versioning](https://semver.org/):
 
 Each release says what changed for users. Upgrades keep your data, settings and backups unless a release says otherwise.
 
+## [1.20.1] — 2026-11-29
+
+When Sonarr or Radarr renames a title folder, Preludarr can now bring its saved data along.
+
+### ➕ Added
+- **Renamed title folders.** Settings → Media Management lists titles whose folder was renamed (for example `One Piece` → `One Piece (1999)`) or moved to another root folder of the same kind. One confirmed click moves their saved data — remembered matches, theme history, posters, provider IDs, media-server mappings and dates — to the new folder name, and removes the old entry from the library list.
+- **Forget old titles.** Titles whose folder no longer exists anywhere can be removed from the library list, after confirmation.
+
+### 🔄 Changed
+- **Only certain matches.** A folder is paired only when exactly one current folder has the same title once years and ID tags are ignored, and no year or provider ID disagrees. Anything less certain is listed and left alone. Where the new folder already has saved data of its own, that data is kept.
+- **Root folder moves** now keep the new location's remembered match when both locations have one.
+
 ## [1.20.0] — 2026-11-29
 
 Preludarr finishes leaving its old name behind. Nothing changes in how you use it, and nothing needs to be done.

@@ -26,7 +26,9 @@ Before an update, make a backup (System, Backup &amp; Restore).</Overview>
   <Requires>Your TV and movie shares mapped read/write. Anime themes work out of the box; shows and movies use the free theme sources (Settings, Download Clients) and your own TMDB key.</Requires>
   <ExtraSearchTerms>theme themes theme.mp3 anime opening plex jellyfin emby sonarr radarr</ExtraSearchTerms>
   <License>GPL-3.0-or-later</License>
-  <Changes>### 1.20.0&#xD;
+  <Changes>### 1.20.1&#xD;
+Renamed or moved title folders: Media Management offers to move their saved matches, history and posters to the new folder name, and to forget titles whose folder is gone.&#xD;
+### 1.20.0&#xD;
 All stored names (settings files, sign-in folder, database tables, theme history folders, backups) now use the Preludarr name, moved automatically on first start. Old backups and THEMEARR_/SPLICARR_ settings keep working.&#xD;
 ### 1.19.1&#xD;
 Theme Studio form fits wide screens and phones; clearer note on when an editor session expires.&#xD;

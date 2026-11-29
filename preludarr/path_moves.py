@@ -49,6 +49,8 @@ def _walk(obj, old, new, count):
             nk = _swap(k, old, new)
             if nk is not None:
                 count[0] += 1
+                if nk in obj:  # the new path already has its own entry: it wins, the old one is dropped
+                    continue
             out[nk if nk is not None else k] = _walk(v, old, new, count)
         return out
     if isinstance(obj, list):
@@ -109,7 +111,7 @@ def _move_task_priority(conn, old, new, apply):
     return 1
 
 
-def remap(app, old, new, apply=True):
+def remap(app, old, new, apply=True, log_event=True):
     """Move saved records from root `old` to root `new`. Returns {area: count}. apply=False only counts."""
     old, new = _norm(old), _norm(new)
     if old == new or not old.startswith('/') or not new.startswith('/'):
@@ -199,7 +201,7 @@ def remap(app, old, new, apply=True):
                 if apply:
                     _write_json(manifest, out)
         counts['recycle_bin'] = t
-    if apply:
+    if apply and log_event:
         try:
             app.event('Root folders', 'paths moved', f'Saved data moved from {old} to {new}: ' +
                       ', '.join(f'{k} {v}' for k, v in counts.items() if v))
