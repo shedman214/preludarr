@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Plain-language connection errors (Themearr V1.9.2).
+"""Plain-language connection errors (Preludarr V1.9.2).
 
 User request 2026-10-26: "add error messages so the user knows why it wont connect. there was no error
 messages and i did not know it did not connect". explain() turns any exception from a Sonarr / Radarr /

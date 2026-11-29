@@ -28,7 +28,7 @@ runs_as() { u=$(docker exec "$APP" sh -c "ps -o user,comm | awk '/python3/{print
 echo "== fresh install ($IMAGE)"
 mkdir -p "$WORK/fresh"
 # Studio requires a real title directly below a registered root. Keep the media fixture disposable.
-cat >"$WORK/fresh/themearr_root_folders.json" <<'JSON'
+cat >"$WORK/fresh/preludarr_root_folders.json" <<'JSON'
 {"version":1,"roots":[{"path":"/media/shows","type":"Shows","name":"Shows"}]}
 JSON
 docker run -d --name "$APP" --network none -e PUID=1000 -e PGID=1000 -e PRELUDARR_UPDATE_CHECK=0 -v "$WORK/fresh":/config --tmpfs /media/shows:mode=0777 "$IMAGE" >/dev/null

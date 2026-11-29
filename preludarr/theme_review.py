@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Review extra theme files + Recycle bin (Themearr V1.9.4; called "theme trash" in code, "Recycle bin" in the UI since V1.9.5).
+"""Review extra theme files + Recycle bin (Preludarr V1.9.4; called "theme trash" in code, "Recycle bin" in the UI since V1.9.5).
 
 User request 2026-10-26: review BOTH theme files of a folder (play them), pick the one to keep, remove the rest.
 Decisions: the kept file always ends up as the folder's theme.mp3 (renamed or converted); removed files go to a
-recoverable Themearr trash (/config/theme-trash) with Undo; Season-folder theme.mp3 files are included; the trash
+recoverable Preludarr trash (/config/theme-trash) with Undo; Season-folder theme.mp3 files are included; the trash
 keeps files for N days (user setting) and can also be emptied on a cron schedule.
 
 Safety: only registered title folders that are direct children of a root; symlinks are never offered or followed;
@@ -31,7 +31,7 @@ AUDIO_EXT = ('.mp3', '.ogg', '.flac', '.m4a', '.wav', '.opus', '.aac', '.wma', '
 TYPES = {'.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac', '.m4a': 'audio/mp4',
          '.aac': 'audio/aac', '.wav': 'audio/wav', '.wma': 'audio/x-ms-wma', '.webm': 'audio/webm'}
 TRASH = 'theme-trash'
-SETTINGS = 'themearr_theme_trash.json'
+SETTINGS = 'preludarr_theme_trash.json'
 DEFAULTS = {'days': 30, 'cron': ''}
 MAX_FILE = 60 * 1024 * 1024
 _LOCK = threading.Lock()
@@ -312,7 +312,7 @@ def _publish(folder_fd, rel):
         except OSError as error:
             if error.errno != 18:  # EXDEV: different disks in a pooled share → copy then replace
                 raise
-        staged = '.themearr-keep-' + secrets.token_hex(8) + '.mp3'
+        staged = '.preludarr-keep-' + secrets.token_hex(8) + '.mp3'
         src = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=src_dir)
         try:
             dst = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o664, dir_fd=folder_fd)
@@ -365,7 +365,7 @@ def keep(app, raw_folder, keep_rel):
             _write_json(batch / 'manifest.json', manifest)
             # 2. publish the keeper as theme.mp3
             if convert:
-                with tempfile.TemporaryDirectory(prefix='themearr-keep-') as tmp:
+                with tempfile.TemporaryDirectory(prefix='preludarr-keep-') as tmp:
                     src = Path(tmp) / ('source' + keeper['ext'])
                     shutil.copyfile(folder / keep_rel, src)
                     app._manual_install_lock.release(); released = True
@@ -541,7 +541,7 @@ def undo(app, bid):
 
 
 def _restore_file(src_path, item, dst_dir, name, src_fd_name=None):
-    staged = '.themearr-restore-' + secrets.token_hex(8)
+    staged = '.preludarr-restore-' + secrets.token_hex(8)
     if src_fd_name:
         src = os.open(src_fd_name[0], os.O_RDONLY | os.O_NOFOLLOW, dir_fd=src_fd_name[1])
     else:
@@ -628,7 +628,7 @@ def start(app):
             except Exception as error:
                 print('Theme trash schedule error: ' + type(error).__name__, flush=True)
             time.sleep(60 - time.localtime().tm_sec % 60 or 60)
-    threading.Thread(target=loop, name='themearr-theme-trash', daemon=True).start()
+    threading.Thread(target=loop, name='preludarr-theme-trash', daemon=True).start()
 
 
 # ------------------------------------------------------------------------------- pages ----
@@ -647,7 +647,7 @@ def recycle_note(config):
 
 
 def _guru_help(cron):
-    """V1.9.10: point to crontab.guru for writing/checking a schedule (opens in a new tab; Themearr never contacts it)."""
+    """V1.9.10: point to crontab.guru for writing/checking a schedule (opens in a new tab; Preludarr never contacts it)."""
     link = 'https://crontab.guru/'
     if cron and re.fullmatch(r'[0-9A-Za-z*/,\- ]{1,100}', cron):
         link += '#' + '_'.join(cron.split())  # crontab.guru reads the schedule from the address, fields joined by _

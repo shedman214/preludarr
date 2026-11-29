@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Polite, resilient access to the AnimeThemes API (Themearr V1.6.4).
+"""Polite, resilient access to the AnimeThemes API (Preludarr V1.6.4).
 
 1.16.0: answers come from AnimeThemes' GraphQL API (animethemes_graphql) whenever the request has a
 GraphQL equivalent; the deprecated JSON:API is only a fallback.

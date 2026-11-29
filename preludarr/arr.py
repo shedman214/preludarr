@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Sonarr & Radarr connections (Themearr V1.8.0) — several instances of each.
+"""Sonarr & Radarr connections (Preludarr V1.8.0) — several instances of each.
 
-Read-only towards Sonarr/Radarr: Themearr only GETs status, root folders, naming config and the series/movie list.
+Read-only towards Sonarr/Radarr: Preludarr only GETs status, root folders, naming config and the series/movie list.
 Their own `path` for each item (already built from the user's Series/Movie Folder Format) is used as-is, so a folder
-Themearr creates early has exactly the name Sonarr/Radarr will use. Paths are translated with per-instance path
-mappings (Sonarr path prefix → Themearr path), like Sonarr's Remote Path Mappings.
+Preludarr creates early has exactly the name Sonarr/Radarr will use. Paths are translated with per-instance path
+mappings (Sonarr path prefix → Preludarr path), like Sonarr's Remote Path Mappings.
 
 Folder creation for media without a folder is optional: per item with confirmation, or automatically for media
 added after the user switches that on (off by default). It only ever creates ONE new folder directly inside a
@@ -23,7 +23,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-FILE = 'themearr_arr.json'
+FILE = 'preludarr_arr.json'
 KINDS = {'sonarr': ('Sonarr', 'series', 'Anime TV', '#35c5f4'), 'radarr': ('Radarr', 'movie', 'Anime Movies', '#ffc230')}
 MAX_INSTANCES = 10
 MAX_BYTES = 64 * 1024 * 1024
@@ -212,7 +212,7 @@ def to_local(inst, remote):
 
 
 def suggest_mappings(app, inst, items):
-    """For each Sonarr/Radarr root folder, the Themearr root holding most of its item folders (by folder name)."""
+    """For each Sonarr/Radarr root folder, the Preludarr root holding most of its item folders (by folder name)."""
     out = []
     by_root = {}
     for it in items:
@@ -251,7 +251,7 @@ def preview_mapping(app, inst, remote, local, all_items, data=None):
         loc = to_local(trial, it['path'])
         label, _ = _root_for(app, loc) if loc else (None, None)
         if not label:
-            res['outside'] += 1  # deeper than one folder below the root, so not a title folder Themearr can use
+            res['outside'] += 1  # deeper than one folder below the root, so not a title folder Preludarr can use
             continue
         if Path(loc).is_dir():
             res['found'] += 1
@@ -438,7 +438,7 @@ def _logo(kind):
 def connect_html(config, notice='', preview=''):
     data = load(config)
     pv = _preview_get(preview)
-    parts = ['<section id="themearr-arr" aria-labelledby="arr-title" style="margin:24px 0;padding:23px;border:1px solid #485c7b;background:#1c283e;border-radius:14px;color:#edf4ff">',
+    parts = ['<section id="preludarr-arr" aria-labelledby="arr-title" style="margin:24px 0;padding:23px;border:1px solid #485c7b;background:#1c283e;border-radius:14px;color:#edf4ff">',
              '<h2 id="arr-title">Sonarr &amp; Radarr</h2>',
              '<p style="color:#c5d4ea">Connect one or more Sonarr and Radarr instances. Preludarr only reads from them: their series/movies, folder paths and dates added '
              '(for an exact “Recently added”). Folder names always come from Sonarr/Radarr themselves, following your naming settings.</p>',
@@ -509,24 +509,24 @@ def connect_html(config, notice='', preview=''):
               ' checked' if data.get('auto_create') else '', '> Create folders automatically for media added to Sonarr/Radarr from now on '
               '(named exactly as Sonarr/Radarr will name them; only inside root folders)</label><button type="submit">Save</button></form>',
               '<p style="font-size:.9em;color:#c5d4ea">API keys: Sonarr/Radarr → Settings → General → Security → API Key. Keys are private and never shown after saving.</p>',
-              '<style>#themearr-arr .arr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}',
-              '#themearr-arr .arr-card{padding:18px;border:1px solid #455a7a;background:#24334e;border-radius:11px}',
-              '#themearr-arr .arr-sub{margin:12px 0 4px;font-weight:700;color:#dce9ff}#themearr-arr .arr-list{margin:0;padding-left:18px;color:#c5d4ea}',
-              '#themearr-arr code{overflow-wrap:anywhere;color:#9fd0ff}#themearr-arr .arr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#themearr-arr .arr-actions form{margin:0}',
-              '#themearr-arr .arr-banner{border:1px solid #617aa2;padding:10px;background:#304565;border-radius:8px}',
-              '#themearr-arr .arr-banner.bad{border-color:#e07a86;background:#4a2430}#themearr-arr .arr-banner.good{border-color:#5fbf86;background:#1f4532}',
-              '#themearr-arr .arr-banner.warn{border-color:#e0b85f;background:#4a3d1f}',
-              '#themearr-arr .arr-status{margin:12px 0 4px;padding:10px;border-radius:8px;border:1px solid #617aa2;background:#2b3c5c}',
-              '#themearr-arr .arr-status.bad{border-color:#e07a86;background:#4a2430}#themearr-arr .arr-status.warn{border-color:#e0b85f;background:#4a3d1f}',
-              '#themearr-arr .tag.arr-ok{background:#2f8f5b;color:#fff}#themearr-arr .tag.arr-bad{background:#b84052;color:#fff}#themearr-arr .tag.arr-unknown{background:#5d6b85;color:#fff}',
-              '#themearr-arr .arr-sugg{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px dashed #6d88b3;border-radius:8px}',
-              '#themearr-arr .arr-sugg span{flex:1 1 220px}',
-              '#themearr-arr .arr-preview{margin:10px 0;padding:12px 14px;border:1px solid #6d88b3;border-radius:10px;background:#1b2840}',
-              '#themearr-arr .pv-stats{margin:4px 0 8px;padding-left:18px;color:#dce9ff}#themearr-arr .pv-note{font-size:.92em;color:#c5d4ea;margin:8px 0}',
-              '#themearr-arr .pv-ok{color:#8fe0b0;font-size:.85em}#themearr-arr .pv-miss{color:#ffcf8a;font-size:.85em}#themearr-arr .pv-exp{font-size:.85em;margin:6px 0 0}',
-              '#themearr-arr .arr-preview .arr-actions a.btn{display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;text-decoration:none}',
-              '#themearr-arr .arr-edit{margin-top:12px}#themearr-arr .arr-edit summary{list-style:none;display:inline-block;cursor:pointer}',
-              '#themearr-arr label.af{display:block;margin:10px 0 4px;font-weight:600}#themearr-arr input:not([type=checkbox]),#themearr-arr select,#themearr-arr textarea{display:block;width:100%;padding:10px;background:#101c30;color:#fff;border:1px solid #647da0;border-radius:7px;box-sizing:border-box}',
+              '<style>#preludarr-arr .arr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}',
+              '#preludarr-arr .arr-card{padding:18px;border:1px solid #455a7a;background:#24334e;border-radius:11px}',
+              '#preludarr-arr .arr-sub{margin:12px 0 4px;font-weight:700;color:#dce9ff}#preludarr-arr .arr-list{margin:0;padding-left:18px;color:#c5d4ea}',
+              '#preludarr-arr code{overflow-wrap:anywhere;color:#9fd0ff}#preludarr-arr .arr-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#preludarr-arr .arr-actions form{margin:0}',
+              '#preludarr-arr .arr-banner{border:1px solid #617aa2;padding:10px;background:#304565;border-radius:8px}',
+              '#preludarr-arr .arr-banner.bad{border-color:#e07a86;background:#4a2430}#preludarr-arr .arr-banner.good{border-color:#5fbf86;background:#1f4532}',
+              '#preludarr-arr .arr-banner.warn{border-color:#e0b85f;background:#4a3d1f}',
+              '#preludarr-arr .arr-status{margin:12px 0 4px;padding:10px;border-radius:8px;border:1px solid #617aa2;background:#2b3c5c}',
+              '#preludarr-arr .arr-status.bad{border-color:#e07a86;background:#4a2430}#preludarr-arr .arr-status.warn{border-color:#e0b85f;background:#4a3d1f}',
+              '#preludarr-arr .tag.arr-ok{background:#2f8f5b;color:#fff}#preludarr-arr .tag.arr-bad{background:#b84052;color:#fff}#preludarr-arr .tag.arr-unknown{background:#5d6b85;color:#fff}',
+              '#preludarr-arr .arr-sugg{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px dashed #6d88b3;border-radius:8px}',
+              '#preludarr-arr .arr-sugg span{flex:1 1 220px}',
+              '#preludarr-arr .arr-preview{margin:10px 0;padding:12px 14px;border:1px solid #6d88b3;border-radius:10px;background:#1b2840}',
+              '#preludarr-arr .pv-stats{margin:4px 0 8px;padding-left:18px;color:#dce9ff}#preludarr-arr .pv-note{font-size:.92em;color:#c5d4ea;margin:8px 0}',
+              '#preludarr-arr .pv-ok{color:#8fe0b0;font-size:.85em}#preludarr-arr .pv-miss{color:#ffcf8a;font-size:.85em}#preludarr-arr .pv-exp{font-size:.85em;margin:6px 0 0}',
+              '#preludarr-arr .arr-preview .arr-actions a.btn{display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;text-decoration:none}',
+              '#preludarr-arr .arr-edit{margin-top:12px}#preludarr-arr .arr-edit summary{list-style:none;display:inline-block;cursor:pointer}',
+              '#preludarr-arr label.af{display:block;margin:10px 0 4px;font-weight:600}#preludarr-arr input:not([type=checkbox]),#preludarr-arr select,#preludarr-arr textarea{display:block;width:100%;padding:10px;background:#101c30;color:#fff;border:1px solid #647da0;border-radius:7px;box-sizing:border-box}',
               '</style></section>']
     return ''.join(parts)
 
@@ -705,7 +705,7 @@ def post(app, handler, redirect):
     q = {'arr_notice': msg[:400]}
     if preview_token:
         q['arr_preview'] = preview_token
-    return redirect(handler, '/media-servers?' + urllib.parse.urlencode(q) + '#themearr-arr')
+    return redirect(handler, '/media-servers?' + urllib.parse.urlencode(q) + '#preludarr-arr')
 
 
 # ----------------------------------------------------------------- UI: media without a folder ----

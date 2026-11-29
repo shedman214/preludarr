@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Automatic backups, Sonarr style (Themearr V1.9.13).
+"""Automatic backups, Sonarr style (Preludarr V1.9.13).
 
 System → Backup & Restore: on/off, interval (days) and retention (days). Every automatic backup is a normal in-app
 backup made by system.create_backup (same verified archive, same folder, same restore path). Only backups
@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-FILE = 'themearr_backup_schedule.json'
+FILE = 'preludarr_backup_schedule.json'
 DEFAULTS = {'enabled': True, 'interval_days': 7, 'retention_days': 28}
 FIRST_DELAY = 600       # seconds after start-up before the first check (let the app settle)
 CHECK_EVERY = 900       # seconds between checks
@@ -155,7 +155,7 @@ def start(app):
             except Exception as error:
                 print('Automatic backup error: ' + type(error).__name__, flush=True)
             time.sleep(CHECK_EVERY)
-    threading.Thread(target=loop, name='themearr-auto-backup', daemon=True).start()
+    threading.Thread(target=loop, name='preludarr-auto-backup', daemon=True).start()
 
 
 def next_run(data):

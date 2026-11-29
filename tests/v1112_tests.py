@@ -50,10 +50,10 @@ with app.db() as c:
 app.POSTER_DIR.mkdir(parents=True, exist_ok=True)
 for t in titles:
     app.poster_file(O(t)).write_bytes(b'JPEG' + t.encode())
-(cfg / 'themearr_v4_matches.json').write_text(json.dumps({O('Gintama (2006)'): {'slug': 'gintama', 'name': 'Gintama'}}))
-(cfg / 'themearr_media_servers_v1.json').write_text(json.dumps({'servers': {'plex': {'mappings': {O(t): str(100 + i) for i, t in enumerate(titles)}}}}))
-(cfg / 'themearr_arr.json').write_text(json.dumps({'instances': [{'kind': 'sonarr', 'name': 'Anime', 'mappings': [{'remote': '/data/tv/anime', 'local': str(old)}]}]}))
-(cfg / 'themearr_library_health.json').write_text(json.dumps({'issues': [{'path': O('Monster (2004)'), 'kind': 'two themes'}]}))
+(cfg / 'preludarr_v4_matches.json').write_text(json.dumps({O('Gintama (2006)'): {'slug': 'gintama', 'name': 'Gintama'}}))
+(cfg / 'preludarr_media_servers_v1.json').write_text(json.dumps({'servers': {'plex': {'mappings': {O(t): str(100 + i) for i, t in enumerate(titles)}}}}))
+(cfg / 'preludarr_arr.json').write_text(json.dumps({'instances': [{'kind': 'sonarr', 'name': 'Anime', 'mappings': [{'remote': '/data/tv/anime', 'local': str(old)}]}]}))
+(cfg / 'preludarr_library_health.json').write_text(json.dumps({'issues': [{'path': O('Monster (2004)'), 'kind': 'two themes'}]}))
 (cfg / 'theme-trash' / 'x1').mkdir(parents=True)
 (cfg / 'theme-trash' / 'x1' / 'manifest.json').write_text(json.dumps({'folder': O('Bleach (2004)'), 'name': 'Bleach (2004)'}))
 
@@ -73,7 +73,7 @@ offers = tp.orphans(app)
 check('Preludarr notices saved data left under the old location and matches it to the moved root',
       len(offers) == 1 and offers[0]['old'] == str(old) and offers[0]['root'] == str(new) and offers[0]['titles'] == 6 and offers[0]['matches'] == 6, offers)
 dry = tp.remap(app, str(old), str(new), apply=False)
-check('Dry run counts without changing anything', dry['posters'] == 6 and dry['media_ids'] == 6 and dry['themearr_media_servers_v1.json'] == 6
+check('Dry run counts without changing anything', dry['posters'] == 6 and dry['media_ids'] == 6 and dry['preludarr_media_servers_v1.json'] == 6
       and app.poster_file(O('Naruto (2002)')).is_file(), dry)
 
 
@@ -98,12 +98,12 @@ check('Queue item points at the new folder', q == N('Naruto (2002)'), q)
 check('Poster images renamed to the new paths', all(app.poster_file(N(t)).read_bytes() == b'JPEG' + t.encode() for t in titles) and not app.poster_file(O('Bleach (2004)')).exists())
 check('Nothing left under the old path', left == 0, left)
 j = lambda n: json.loads((cfg / n).read_text())  # noqa: E731
-check('Remembered AnimeThemes match moved', N('Gintama (2006)') in j('themearr_v4_matches.json'))
-check('Media-server mappings moved (all 6)', set(j('themearr_media_servers_v1.json')['servers']['plex']['mappings']) == {N(t) for t in titles})
-check('Sonarr path mapping follows the root', j('themearr_arr.json')['instances'][0]['mappings'][0]['local'] == str(new))
-check('Library Health note moved', j('themearr_library_health.json')['issues'][0]['path'] == N('Monster (2004)'))
+check('Remembered AnimeThemes match moved', N('Gintama (2006)') in j('preludarr_v4_matches.json'))
+check('Media-server mappings moved (all 6)', set(j('preludarr_media_servers_v1.json')['servers']['plex']['mappings']) == {N(t) for t in titles})
+check('Sonarr path mapping follows the root', j('preludarr_arr.json')['instances'][0]['mappings'][0]['local'] == str(new))
+check('Library Health note moved', j('preludarr_library_health.json')['issues'][0]['path'] == N('Monster (2004)'))
 check('Recycle-bin Undo restores into the new folder', json.loads((cfg / 'theme-trash/x1/manifest.json').read_text())['folder'] == N('Bleach (2004)'))
-check('Rewritten settings files stay private (0600)', oct((cfg / 'themearr_media_servers_v1.json').stat().st_mode & 0o777) == '0o600')
+check('Rewritten settings files stay private (0600)', oct((cfg / 'preludarr_media_servers_v1.json').stat().st_mode & 0o777) == '0o600')
 check('The offer disappears once reconnected', tp.orphans(app) == [])
 
 # ---- Edit → Folder: move a root and keep everything in one step ----
@@ -113,7 +113,7 @@ counts = rf.edit(app, str(new), 'Anime TV', 'Anime TV', str(moved))
 with app.db() as c:
     under = c.execute('SELECT COUNT(*) FROM media_ids WHERE path LIKE ?', (str(moved) + '/%',)).fetchone()[0]
 check('Edit → Folder moves the root and its saved data together', [str(r) for _, r in app.ROOTS][0] == str(moved) and under == 6 and counts['posters'] == 6
-      and j('themearr_arr.json')['instances'][0]['mappings'][0]['local'] == str(moved), counts)
+      and j('preludarr_arr.json')['instances'][0]['mappings'][0]['local'] == str(moved), counts)
 try:
     rf.edit(app, str(moved), 'x', 'Anime TV', str(work / 'movies')); bad = ''
 except ValueError as e:

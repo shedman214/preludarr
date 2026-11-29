@@ -24,11 +24,13 @@ import tarfile
 import tempfile
 import zipfile
 from contextlib import closing
+
+import legacy_names
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
-SCHEMA = 'themearr.system-backup.v1'          # unchanged since V1.5: older backups stay valid
+SCHEMA = 'preludarr.system-backup.v1'          # 1.20 name; backups made earlier carry legacy_names.OLD_BACKUP_SCHEMA and stay valid
 MAX_ZIP_BYTES = 256 * 1024 * 1024
 MAX_DB_BYTES = 160 * 1024 * 1024
 FILENAME = re.compile(r'\A(tsbackup-\d{8}T\d{6}Z-[a-f0-9]{8}\.zip)\Z')
@@ -57,7 +59,7 @@ def verify_archive(path):
         if 'library.db' not in z.namelist() or 'manifest.json' not in z.namelist():
             raise ValueError('Required backup files missing')
         manifest = json.loads(z.read('manifest.json'))
-        if not isinstance(manifest, dict) or manifest.get('schema') != SCHEMA:
+        if not isinstance(manifest, dict) or manifest.get('schema') not in (SCHEMA, legacy_names.OLD_BACKUP_SCHEMA):
             raise ValueError('Not a Preludarr System backup')
         checks = manifest.get('files')
         if not isinstance(checks, dict) or set(checks) != (set(z.namelist()) - {'manifest.json'}):
@@ -166,7 +168,13 @@ def apply_pending(config, log=print):
             raise ValueError('The backup file changed after it was confirmed')
         with zipfile.ZipFile(archive) as z:
             members = [n for n in z.namelist() if n != 'manifest.json']
-            targets = {n: ('library.db' if n == 'library.db' else n[len('config/'):]) for n in members}
+            # 1.20: a backup from before the rename restores its settings under their Preludarr names; if a
+            # backup somehow holds both names of one file, the new name wins
+            targets = {}
+            for n in sorted(members, key=lambda m: legacy_names.current_name(m[len('config/'):]) != m[len('config/'):]):
+                target = 'library.db' if n == 'library.db' else legacy_names.current_name(n[len('config/'):])
+                if target not in targets.values():
+                    targets[n] = target
             # 1. safety copy of everything that will be replaced (and the database journals)
             backups = config / 'system_backups'
             backups.mkdir(mode=0o700, exist_ok=True)

@@ -141,9 +141,9 @@ for f in ('../Flac Extra (2010)/theme.flac', 'ep1.mkv', '/etc/passwd'):
 
 # ---------------------------------------------------------------- keep: rename ----
 check('Keep without the confirm tick is refused', 'Tick the box' in post('/library-health/keep', {'path': str(bleach), 'keep': 'Theme.mp3'}))
-(work / 'config' / 'themearr_permissions.json').write_text(json.dumps({'enabled': True, 'folder_mode': '775', 'user': '99', 'group': '100'}))
+(work / 'config' / 'preludarr_permissions.json').write_text(json.dumps({'enabled': True, 'folder_mode': '775', 'user': '99', 'group': '100'}))
 r = post('/library-health/keep', {'path': str(bleach), 'keep': 'Theme.mp3', 'confirm': '1'})
-(work / 'config' / 'themearr_permissions.json').unlink()
+(work / 'config' / 'preludarr_permissions.json').unlink()
 check('Kept file gets the Permissions settings (664 99:100)', (oct(os.stat(bleach / 'theme.mp3').st_mode & 0o777), os.stat(bleach / 'theme.mp3').st_uid) == ('0o664', 99))
 check('Keep Theme.mp3 → message', r.startswith('Kept Theme.mp3 as theme.mp3'), r)
 files = sorted(p.name for p in bleach.iterdir())

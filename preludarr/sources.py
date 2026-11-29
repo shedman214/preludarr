@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Secondary theme sources (Themearr V1.9.0). AnimeThemes always stays the primary source.
+"""Secondary theme sources (Preludarr V1.9.0). AnimeThemes always stays the primary source.
 
 Fallbacks, used only when AnimeThemes has nothing for a title (and only if the user switched them on):
   * Plex TV themes  — https://tvthemes.plexapp.com/<TVDB id>.mp3 (TV series only)
@@ -24,7 +24,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-FILE = 'themearr_sources.json'
+FILE = 'preludarr_sources.json'
 SOURCES = (
     ('plex', 'Plex TV Themes', 'TV series only · by TVDB id · direct MP3'),
     ('themerrdb', 'ThemerrDB', 'TV + movies · by TMDB id · YouTube link via the YouTube download client'),
@@ -291,7 +291,7 @@ def install(app, path, proposal, progress=None):
         parts = urllib.parse.urlsplit(proposal['url'])
         if parts.scheme != 'https' or parts.hostname != PLEX_HOST or not re.fullmatch(r'/\d{1,9}\.mp3', parts.path):
             raise ValueError('Unexpected Plex theme address')
-        stage = Path(tempfile.mkdtemp(prefix='themearr-source-', dir=app.CONFIG))
+        stage = Path(tempfile.mkdtemp(prefix='preludarr-source-', dir=app.CONFIG))
         try:
             say('downloading', 'Downloading the theme from Plex TV Themes')
             status, ctype, final, body = _get(proposal['url'], MAX_AUDIO, timeout=60)

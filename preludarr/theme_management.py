@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Themearr v0.9: read-only theme management browser."""
+"""Preludarr v0.9: read-only theme management browser."""
 
 import html
 import urllib.parse
@@ -91,7 +91,7 @@ def page(handler, roots, db, css):
         '.management-pagination{display:flex;gap:20px}',
         '</style></head><body>',
         full_sidebar('manage', fixed=True),  # V1.7.3 shared sidebar, Theme Management highlighted
-        '<div class="themearr-content"><main>',
+        '<div class="preludarr-content"><main>',
         '<div class="panel"><h2>🎧 Theme Management</h2>',
         '<p class="muted">Browse installed themes, preview audio,',
         ' and select replacement OP/ED tracks.</p>',
@@ -225,7 +225,7 @@ def page(handler, roots, db, css):
     return handler.send(200, "".join(output))
 
 
-# ===== THEMEARR V0.9 RECOVERABLE REMOVAL =====
+# ===== PRELUDARR V0.9 RECOVERABLE REMOVAL =====
 # Recovery archives are stored under each registered anime directory.
 # Each confirmation is tied to the logged-in browser session and file state.
 import os as _tm_os
@@ -238,7 +238,7 @@ import time as _tm_time
 import contextlib as _tm_contextlib
 from datetime import datetime as _tm_datetime, timezone as _tm_timezone
 
-_TM_RECOVERY_DIR = '.themearr-recovery'
+_TM_RECOVERY_DIR = '.preludarr-recovery'
 _TM_ARCHIVE_PATTERN = _tm_re.compile(r'theme-\d{8}T\d{6}Z-[a-f0-9]{32}\.mp3\Z')
 _TM_CONFIRMATIONS = {}
 _TM_CONFIRMATION_LOCK = _tm_threading.Lock()
@@ -275,15 +275,38 @@ def _tm_registered(folder_text, roots, db):
     return folder, str(row['name'])
 
 
+def _tm_recovery_name(folder_fd):
+    """1.20: an older release's .themearr-recovery becomes .preludarr-recovery on first use; if the folder can't be
+    renamed (read-only library, a new one already exists) the old one keeps being used, so no saved theme is lost."""
+    old = __import__('legacy_names').OLD_RECOVERY_DIR
+    try:
+        _tm_os.stat(_TM_RECOVERY_DIR, dir_fd=folder_fd, follow_symlinks=False)
+        return _TM_RECOVERY_DIR
+    except FileNotFoundError:
+        pass
+    try:
+        item = _tm_os.stat(old, dir_fd=folder_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return _TM_RECOVERY_DIR
+    if not _tm_stat.S_ISDIR(item.st_mode):
+        return _TM_RECOVERY_DIR
+    try:
+        _tm_os.rename(old, _TM_RECOVERY_DIR, src_dir_fd=folder_fd, dst_dir_fd=folder_fd)
+        return _TM_RECOVERY_DIR
+    except OSError:
+        return old
+
+
 @_tm_contextlib.contextmanager
 def _tm_recovery_fd(folder_fd, create=False):
+    name = _tm_recovery_name(folder_fd)
     if create:
         try:
-            _tm_os.mkdir(_TM_RECOVERY_DIR, 0o700, dir_fd=folder_fd)
+            _tm_os.mkdir(name, 0o700, dir_fd=folder_fd)
         except FileExistsError:
             pass
     fd = _tm_os.open(
-        _TM_RECOVERY_DIR,
+        name,
         _tm_os.O_RDONLY | _tm_os.O_DIRECTORY | _tm_os.O_NOFOLLOW,
         dir_fd=folder_fd
     )
@@ -517,4 +540,4 @@ def perform_action(handler, roots, db, safe_open, verify_identity,
         return handler.send(409, 'Theme action cancelled: ' + str(exc), 'text/plain')
     finally:
         manual_lock.release()
-# ===== END THEMEARR V0.9 RECOVERABLE REMOVAL =====
+# ===== END PRELUDARR V0.9 RECOVERABLE REMOVAL =====

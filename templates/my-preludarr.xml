@@ -26,7 +26,9 @@ Before an update, make a backup (System, Backup &amp; Restore).</Overview>
   <Requires>Your TV and movie shares mapped read/write. Anime themes work out of the box; shows and movies use the free theme sources (Settings, Download Clients) and your own TMDB key.</Requires>
   <ExtraSearchTerms>theme themes theme.mp3 anime opening plex jellyfin emby sonarr radarr</ExtraSearchTerms>
   <License>GPL-3.0-or-later</License>
-  <Changes>### 1.19.1&#xD;
+  <Changes>### 1.20.0&#xD;
+All stored names (settings files, sign-in folder, database tables, theme history folders, backups) now use the Preludarr name, moved automatically on first start. Old backups and THEMEARR_/SPLICARR_ settings keep working.&#xD;
+### 1.19.1&#xD;
 Theme Studio form fits wide screens and phones; clearer note on when an editor session expires.&#xD;
 ### 1.19.0&#xD;
 Theme Studio: trim, fade, normalize and preview theme audio, compare it with the current theme, then install the exact preview; per-title installation history.&#xD;
@@ -62,7 +64,7 @@ Dashboard shows Activity (choose how many events per page); the Library remember
 Sonarr/Radarr on Windows: path mappings accept Windows paths (G:\ =&gt; /mnt/media).&#xD;
 ### 1.12.0&#xD;
 First stable release. Changes: https://github.com/shedman214/preludarr/blob/main/CHANGELOG.md</Changes>
-  <Date>2026-11-28</Date>
+  <Date>2026-11-29</Date>
   <MinVer>6.12.0</MinVer>
   <Screenshot>https://raw.githubusercontent.com/shedman214/preludarr/main/.github/screenshots/library.png</Screenshot>
   <Screenshot>https://raw.githubusercontent.com/shedman214/preludarr/main/.github/screenshots/theme-review.png</Screenshot>

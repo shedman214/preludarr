@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Themearr Poster Format V1.3 -- safely convert WebP/PNG poster responses to JPEG.
+"""Preludarr Poster Format V1.3 -- safely convert WebP/PNG poster responses to JPEG.
 
 No network, provider credentials, media library writes or image cache writes.
 Existing JPEG bytes pass through without a conversion.

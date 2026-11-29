@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Per-source rate limits (Themearr V1.9.14, user 2026-10-28: "users can adjust their rate limit for download sources … but Themearr
+"""Per-source rate limits (Preludarr V1.9.14, user 2026-10-28: "users can adjust their rate limit for download sources … but Preludarr
 itself focuses on not hitting the rate limit for any download source. dont want to get banned for any source").
 
-Every outside source Themearr calls goes through here. Each source has a conservative default and a hard safe maximum; whatever the
-user saves is clamped to [minimum, maximum], so a setting can never push Themearr past a provider's published limit.
+Every outside source Preludarr calls goes through here. Each source has a conservative default and a hard safe maximum; whatever the
+user saves is clamped to [minimum, maximum], so a setting can never push Preludarr past a provider's published limit.
   * wait(source): spaces requests evenly (60 / per-minute limit seconds apart) — callers simply take a little longer.
   * take_hourly(source): for downloads with an hourly cap (YouTube) — refuses with a clear message instead of waiting an hour.
   * backoff(source, seconds): a provider said "slow down" (HTTP 429) — pause that source (capped).
-Settings: /config/themearr_rate_limits.json (0600). Nothing here makes a request itself.
+Settings: /config/preludarr_rate_limits.json (0600). Nothing here makes a request itself.
 """
 import datetime
 import email.utils
@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-FILE = 'themearr_rate_limits.json'
+FILE = 'preludarr_rate_limits.json'
 # key: (label, unit, default, minimum, maximum, why the maximum)
 SOURCES = {
     'animethemes': ('AnimeThemes API', 'requests per minute', 60, 10, 80, 'AnimeThemes allows about 90 requests per minute.'),

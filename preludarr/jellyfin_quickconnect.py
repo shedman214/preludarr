@@ -21,7 +21,7 @@ LIFETIME = 600   # seconds a code stays usable here
 MAX_PENDING = 10
 _LOCK = threading.Lock()
 _PENDING = {}    # id -> {'url', 'secret', 'code', 'created', 'result'}
-AUTH = 'MediaBrowser Client="Preludarr", Device="Server", DeviceId="themearr-connect-v3", Version="3.0"'  # same device as media_servers._call
+AUTH = 'MediaBrowser Client="Preludarr", Device="Server", DeviceId="' + __import__('legacy_names').MEDIA_SERVER_DEVICE_ID + '", Version="3.0"'  # same device as media_servers._call
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):

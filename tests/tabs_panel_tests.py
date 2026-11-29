@@ -69,7 +69,7 @@ src = open('/src/preludarr/app.py').read()
 i = src.index('V1.9.8 (user 2026-10-27): Library Search restyled'); seg = src[i:src.index('parts.append(poster_filters.modal_script())', i)]
 for needle in ('method="GET" action="/"', 'name="view" value="library"', 'name="q"', 'name="library"', 'name="state"', 'name="poster"', 'class="ls-btn ls-quiet">Clear',  # 1.11: Clear keeps the Library tab (dynamic href)
            
-               'method="POST" action="/poster-filtered-review"', 'method="POST" action="/queue/add-filtered"', 'name="confirm" value="1" required', 'id="themearr-theme-queue-link"',
+               'method="POST" action="/poster-filtered-review"', 'method="POST" action="/queue/add-filtered"', 'name="confirm" value="1" required', 'id="preludarr-theme-queue-link"',
                "Shows the list first; nothing is queued until you confirm. Existing rate limits apply.",  # V1.9.12 wording
                "Nothing is installed until you approve it in the Theme Queue."):  # V1.9.14 shorter help
     check('Library Search keeps ' + needle[:60], needle in seg)

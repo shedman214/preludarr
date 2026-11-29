@@ -52,19 +52,22 @@ cfg.unlink()
 check('…and the default leaves "Preludarr" in the tab', '<title>Settings - Preludarr</title>' in tl.add_icons('<!doctype html><html><head><title>Settings - Preludarr</title></head><body></body></html>'))
 
 # ------------------------------------------------------------------ settings aliases (new process) ----
-probe = ("import os,sys;sys.path.insert(0,'/src/preludarr');import app;"
-         "print(os.environ.get('THEMEARR_EXTRA_ALLOWED_HOSTS'),os.environ.get('THEMEARR_PUBLIC_URL'),os.environ.get('THEMEARR_LIBRARY_MOUNTS'))")
+probe = ("import os,sys;sys.path.insert(0,'/src/preludarr');import app,legacy_names as n;"
+         "print(n.env('EXTRA_ALLOWED_HOSTS'),n.env('PUBLIC_URL'),n.env('LIBRARY_MOUNTS'),os.environ.get('PRELUDARR_PUBLIC_URL'))")
 env = dict(os.environ, PRELUDARR_EXTRA_ALLOWED_HOSTS='a.lan:1', PRELUDARR_PUBLIC_URL='https://new.example.org', THEMEARR_PUBLIC_URL='https://old.example.org',
            SPLICARR_LIBRARY_MOUNTS='/m1')
 out = subprocess.run([sys.executable, '-B', '-c', probe], env=env, capture_output=True, text=True, cwd=str(work)).stdout.strip().splitlines()[-1:]
-check('PRELUDARR_* and SPLICARR_* settings work; an existing THEMEARR_* value wins', out == ['a.lan:1 https://old.example.org /m1'], out)
+check('PRELUDARR_* and SPLICARR_* settings work; an existing THEMEARR_* value wins', out == ['a.lan:1 https://old.example.org /m1 https://old.example.org'], out)
 
 # ------------------------------------------------------------------ compatibility ----
 src = {p.name: p.read_text() for p in Path('/src/preludarr').glob('*.py')}
 check('API answer: app Preludarr, formerly Splicarr and Themearr', "payload={'app':'Preludarr','formerly':'Splicarr, Themearr'" in src['app.py'])
-check('Sign-in cookie name unchanged (no forced sign-out)', 'themearr_session=' in src['login.py'])
-check('Settings files keep their names (existing settings load)', "FILE = 'themearr_general.json'" in src['general_settings.py'] and "KEY_FILE = 'themearr_api_key'" in src['general_settings.py'])
-check('Backup format unchanged (old backups still recognised)', "SCHEMA = 'themearr.system-backup.v1'" in src['restore.py'] and 'tsbackup-' in src['restore.py'])
+# 1.20: every stored name is Preludarr's own; the old names migrate (see legacy_names_tests.py)
+check('Sign-in cookie has the Preludarr name', 'preludarr_session=' in src['login.py'] and 'themearr_session' not in src['login.py'])
+check('Settings files have Preludarr names; the old names are migrated', "FILE = 'preludarr_general.json'" in src['general_settings.py']
+      and "KEY_FILE = 'preludarr_api_key'" in src['general_settings.py'] and "'themearr_general.json'" in src['legacy_names.py'])
+check('New backup format name; old backups still recognised', "SCHEMA = 'preludarr.system-backup.v1'" in src['restore.py']
+      and 'legacy_names.OLD_BACKUP_SCHEMA' in src['restore.py'] and 'tsbackup-' in src['restore.py'])
 check('Release history keeps the real old names', 'previously named **Splicarr**' in Path('/src/CHANGELOG.md').read_text() and 'Rebrand' in Path('/src/CHANGELOG.md').read_text())
 check('User-Agent is Preludarr everywhere', 'Themearr/' not in ''.join(src.values()) and 'Splicarr/1.' not in ''.join(src.values())
       and src['app.py'].count("'Preludarr/1.12 (self-hosted theme manager)'") >= 4)

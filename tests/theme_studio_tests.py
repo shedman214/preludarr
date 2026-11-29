@@ -153,7 +153,7 @@ check('Undo that leaves theme.mp3 unchanged keeps its recorded metadata', extra 
 
 # A reviewed custom upload can enter Studio without a new upload, and disabling
 # manual installs still prevents a later Studio install.
-stage = Path(tempfile.mkdtemp(prefix='themearr-custom-upload-', dir=app.CONFIG))
+stage = Path(tempfile.mkdtemp(prefix='preludarr-custom-upload-', dir=app.CONFIG))
 (stage / 'uploaded.audio').write_bytes(original)
 pending = 'fixture-upload-review'
 custom_upload._PENDING[pending] = {'expiry': time.monotonic() + 300, 'stage': stage, 'folder': str(third), 'filename': 'Fixture.mp3'}

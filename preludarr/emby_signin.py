@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-AUTH = 'Emby Client="Preludarr", Device="Server", DeviceId="themearr-connect-v3", Version="3.0"'
+AUTH = 'Emby Client="Preludarr", Device="Server", DeviceId="' + __import__('legacy_names').MEDIA_SERVER_DEVICE_ID + '", Version="3.0"'
 _LOCK = threading.Lock()
 _FAILS = []          # monotonic times of failed sign-ins (at most 5 per 5 minutes)
 

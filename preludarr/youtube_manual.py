@@ -87,7 +87,7 @@ def copy_for_studio(config, token, destination):
         if not item:
             raise ValueError('YouTube review expired.')
         stage, audio = Path(item['stage']), Path(item['audio'])
-        if stage.parent != Path(config) or not stage.name.startswith('themearr-youtube-') or stage.is_symlink() or audio.parent != stage:
+        if stage.parent != Path(config) or not stage.name.startswith('preludarr-youtube-') or stage.is_symlink() or audio.parent != stage:
             raise ValueError('Invalid YouTube stage.')
         __import__('theme_studio').copy_source(audio, destination)
         return item['folder'], {'source': 'YouTube', 'song': item.get('title'), 'source_id': item['video_id']}
@@ -382,7 +382,7 @@ def preview(handler, config, token):
 
             if (
                 stage.parent != config
-                or not stage.name.startswith("themearr-youtube-")
+                or not stage.name.startswith("preludarr-youtube-")
                 or audio.parent != stage
             ):
                 return handler.send(

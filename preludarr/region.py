@@ -284,12 +284,12 @@ html[dir=rtl] aside.tm-full{border-right:0;border-left:1px solid #293954}
 html[dir=rtl] aside.tm-full .tm-nav>a,html[dir=rtl] aside.tm-full .settings-subnav a{text-align:right}
 html[dir=rtl] aside.tm-full .settings-subnav{margin-left:0;margin-right:13px;border-left:0;border-right:2px solid #476588;padding-left:0;padding-right:13px}
 html[dir=rtl] aside.tm-full.tm-fixed{left:auto;right:0}
-html[dir=rtl] .tm-fixed~.themearr-content{margin-left:0;margin-right:236px}
+html[dir=rtl] .tm-fixed~.preludarr-content{margin-left:0;margin-right:236px}
 html[dir=rtl] #settings-region select:not(#region-language),html[dir=rtl] code,html[dir=rtl] input[type=url],html[dir=rtl] input[type=email]{direction:ltr;unicode-bidi:isolate}
 html[dir=rtl] #settings-region option{unicode-bidi:isolate}
 @media(max-width:1100px){html[dir=rtl] aside.tm-full,html[dir=rtl] aside.tm-full.tm-fixed{left:auto!important;right:-300px!important}
 html[dir=rtl] aside.tm-full.tm-open{left:auto!important;right:0!important}
 html[dir=rtl] aside.tm-full .tm-menu-btn{left:auto;right:10px}
 html[dir=rtl] aside.tm-full .tm-scrim{left:0;right:280px}
-html[dir=rtl] .tm-fixed~.themearr-content{margin-left:0;margin-right:0}}
+html[dir=rtl] .tm-fixed~.preludarr-content{margin-left:0;margin-right:0}}
 </style>"""

@@ -141,10 +141,10 @@ check('Security page shows the key scope (read-only now) and both switches', 're
 # ------------------------------------------------------------------ B6 session lifetime ----
 auth = tl.Auth()
 raw = auth.issue(); k = __import__('hashlib').sha256(raw.encode()).hexdigest()
-hh = H('/', Cookie='themearr_session=' + raw)
+hh = H('/', Cookie='preludarr_session=' + raw)
 check('Fresh session active', auth.active(hh))
 auth.born[k] -= tl.SESSION_MAX + 1
-check('Session older than 7 days ends even if it stayed active', not auth.active(H('/', Cookie='themearr_session=' + raw)) and k not in auth.sessions)
+check('Session older than 7 days ends even if it stayed active', not auth.active(H('/', Cookie='preludarr_session=' + raw)) and k not in auth.sessions)
 
 # ------------------------------------------------------------------ B7 provider answer limits ----
 class P(BaseHTTPRequestHandler):

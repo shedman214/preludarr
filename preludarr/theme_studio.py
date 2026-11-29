@@ -371,7 +371,7 @@ def page(app, handler, session):
         return handler.send(404, 'Studio unavailable. Reopen the title from the Theme Browser.', 'text/plain')
     back = '/themes?' + urllib.parse.urlencode({'path': path})
     parts = ['<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Theme Studio - Preludarr</title><style>',
-             app.CSS, '</style></head><body>', app.full_sidebar('themes', fixed=True), '<div class="themearr-content"><main>',
+             app.CSS, '</style></head><body>', app.full_sidebar('themes', fixed=True), '<div class="preludarr-content"><main>',
              f'<p><a href="{_e(back)}">← Theme Browser</a></p><section class="panel"><h1>Theme Studio</h1><h2>{_e(name)}</h2>',
              '<p class="muted">Edit and listen before installing. Only one theme.mp3 stays active; an explicitly replaced theme is kept in the recycle bin.</p>',
              f'<p class="notice" role="status">{_e(notice)}</p>' if notice else '']

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Manual, confirmation-first YouTube audio acquisition for Themearr."""
+"""Manual, confirmation-first YouTube audio acquisition for Preludarr."""
 
 import json
 import os
@@ -192,7 +192,7 @@ def download_to_stage(url, config):
         details = inspect_video(url, config)
 
         stage = Path(tempfile.mkdtemp(
-            prefix="themearr-youtube-",
+            prefix="preludarr-youtube-",
             dir=config
         ))
         os.chmod(stage, 0o700)
@@ -264,13 +264,13 @@ def download_to_stage(url, config):
 
 
 def cleanup_stage(stage, config):
-    """Remove only a Themearr-owned temporary YouTube directory."""
+    """Remove only a Preludarr-owned temporary YouTube directory."""
 
     stage = Path(stage)
     config = Path(config)
 
     if (stage.parent != config
-            or not stage.name.startswith("themearr-youtube-")
+            or not stage.name.startswith("preludarr-youtube-")
             or stage.is_symlink()):
         raise ValueError("Refusing unsafe staging cleanup")
 

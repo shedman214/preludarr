@@ -930,7 +930,7 @@ def page(app, handler):
     link = lambda **v: '/collections?' + _e(urllib.parse.urlencode(dict(keep, **v)))  # noqa: E731
     parts = ['<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><title>Collections - Preludarr</title>',
              '<meta http-equiv="refresh" content="3">' if run.get('running') else '', '<style>', app.CSS, CSS, '</style></head><body>',
-             app.full_sidebar('collections', fixed=True), '<div class="themearr-content"><main>',
+             app.full_sidebar('collections', fixed=True), '<div class="preludarr-content"><main>',
              '<section class="panel" id="collections-heading"><h1>🎬 Collections</h1>']
     if servers and (movie_roots or other):
         parts.append('<nav class="tm-subnav tm-tabs" aria-label="Collection sections" id="collection-tabs">')

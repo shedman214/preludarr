@@ -76,7 +76,7 @@ check('The sign-in page links to "Forgot password?"', h.sent[0] == 200 and 'href
 h = AH('/reset'); auth.get(h)
 check('The reset page explains the container-log code and asks for a 16+ character password',
       h.sent[0] == 200 and 'container log' in h.sent[1] and 'action="/reset-request"' in h.sent[1] and 'minlength="16"' in h.sent[1])
-h = AH('/reset', cookie='themearr_session=' + old_session); auth.get(h)
+h = AH('/reset', cookie='preludarr_session=' + old_session); auth.get(h)
 check('A signed-in visitor is sent back to the app', h.status == 303 and h.hdrs.get('Location') == '/')
 
 h = reset(auth, 'AAAA-BBBB')
@@ -100,9 +100,9 @@ check('A cross-site request is refused', h.sent and h.sent[0] == 403 and auth.ve
 
 h = reset(auth, code.lower().replace('-', '- '))
 check('The right code sets the new password, keeps the username and signs this browser in',
-      h.status == 303 and h.hdrs.get('Location') == '/' and 'themearr_session=' in h.hdrs.get('Set-Cookie', '')
+      h.status == 303 and h.hdrs.get('Location') == '/' and 'preludarr_session=' in h.hdrs.get('Set-Cookie', '')
       and auth.verify('a brand new pass phrase', 'theowner') and not auth.verify('the original password', 'theowner'))
-check('Every earlier session is signed out', not auth.active(AH('/', cookie='themearr_session=' + old_session)))
+check('Every earlier session is signed out', not auth.active(AH('/', cookie='preludarr_session=' + old_session)))
 check('The new password is stored hashed, privately', 'brand new' not in auth.account_file.read_text()
       and oct(auth.account_file.stat().st_mode & 0o777) == '0o600')
 h = reset(auth, code, password='yet another long password')

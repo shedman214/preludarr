@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Settings → Media Management → Permissions (Themearr V1.9.1, Sonarr-style).
+"""Settings → Media Management → Permissions (Preludarr V1.9.1, Sonarr-style).
 
-Off by default. When on, Themearr sets the chosen mode, owner and group ONLY on what it creates itself:
+Off by default. When on, Preludarr sets the chosen mode, owner and group ONLY on what it creates itself:
 installed theme.mp3 files and folders it creates for new media. It never touches any other file or folder.
 File mode = folder mode without execute bits (e.g. folder 775 → file 664). Errors are logged, never fatal.
 
@@ -23,7 +23,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-FILE = 'themearr_permissions.json'
+FILE = 'preludarr_permissions.json'
 DEFAULTS = {'enabled': False, 'folder_mode': '775', 'user': '99', 'group': '100'}
 PRESETS = ('755', '775', '777')
 MAX_EXAMPLES = 50
@@ -273,7 +273,7 @@ def start_fix(app, scope='all'):
             raise ValueError('Permissions: a fix is already running.')
         _STATE['fix'] = {'running': True, 'done': 0, 'total': 0, 'changed': 0, 'errors': 0, 'log': '', 'message': '',
                          'target': _target_text(s) if scope == 'all' else _owner_text(s), 'started': time.strftime('%Y-%m-%d %H:%M')}
-    threading.Thread(target=_fix_worker, args=(app, s, scope), name='themearr-permissions-fix', daemon=True).start()
+    threading.Thread(target=_fix_worker, args=(app, s, scope), name='preludarr-permissions-fix', daemon=True).start()
 
 
 def status():

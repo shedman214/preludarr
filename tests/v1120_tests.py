@@ -139,7 +139,7 @@ h = AH('/setup', body=urllib.parse.urlencode({'code': code, 'username': 'theowne
 check('A short password is refused', h.sent[0] == 400 and '16–128' in h.sent[1])
 h = AH('/setup', body=urllib.parse.urlencode({'code': code.lower(), 'username': 'theowner', 'password': 'correct horse battery staple', 'confirm': 'correct horse battery staple'}))
 auth.post(h)
-check('Right code + valid account → created and signed in', h.status == 303 and h.hdrs.get('Location') == '/' and 'themearr_session=' in h.hdrs.get('Set-Cookie', '') and not auth.needs_setup())
+check('Right code + valid account → created and signed in', h.status == 303 and h.hdrs.get('Location') == '/' and 'preludarr_session=' in h.hdrs.get('Set-Cookie', '') and not auth.needs_setup())
 st = auth.account_file.stat(); dst = auth.account_file.parent.stat()
 check('Account saved privately (file 0600, folder 0700), never the plain password', oct(st.st_mode & 0o777) == '0o600' and oct(dst.st_mode & 0o777) == '0o700'
       and 'correct horse' not in auth.account_file.read_text())

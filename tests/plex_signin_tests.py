@@ -89,7 +89,7 @@ different = ms._read(app.CONFIG, 'servers')['plex-2']
 check('A different Plex machine reusing a slot never inherits the previous machine settings',
       all(k not in different for k in saved_extra))
 ms._write(app.CONFIG, 'servers', original_doc)
-check('The account token is never stored', 'accounttoken' not in (work / 'config' / 'themearr_media_servers_v1.json').read_text())
+check('The account token is never stored', 'accounttoken' not in (work / 'config' / 'preludarr_media_servers_v1.json').read_text())
 mc = __import__('movie_collections')
 srvs = mc._servers(app)
 check('Collections gets a tab per Plex server', list(srvs) == ['plex', 'plex-2'] and mc._label('plex-2') == 'Plex — Second Plex')

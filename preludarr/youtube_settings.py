@@ -7,7 +7,7 @@ import stat
 import tempfile
 from pathlib import Path
 
-COOKIE_NAME = "themearr-youtube-cookies.txt"
+COOKIE_NAME = "preludarr-youtube-cookies.txt"
 MAX_SIZE = 2 * 1024 * 1024
 
 
@@ -121,7 +121,7 @@ def install(config, data):
     _existing(destination)
 
     fd, temporary = tempfile.mkstemp(
-        prefix=".themearr-cookies-",
+        prefix=".preludarr-cookies-",
         dir=str(folder)
     )
 

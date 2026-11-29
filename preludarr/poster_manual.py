@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Themearr manual poster tools (V1.6.3, roadmap Feature 11 phase 2).
+"""Preludarr manual poster tools (V1.6.3, roadmap Feature 11 phase 2).
 
 Adds, without changing automatic poster search (app.fetch_poster):
   * choose a poster from saved candidates ("needs your choice") or from a manual title search;
@@ -468,7 +468,7 @@ def page(app, title, body):
     from login import full_sidebar
     return ('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<title>' + _e(title) + ' - Preludarr</title><style>' + app.CSS + '</style></head><body>'
-            + full_sidebar('activity', fixed=True) + '<div class="themearr-content"><main>'
+            + full_sidebar('activity', fixed=True) + '<div class="preludarr-content"><main>'
             '<div class="panel">' + body + '</div></main></div></body></html>')
 
 
@@ -558,19 +558,19 @@ def _grid(path, candidates, source, token, has_poster, app=None, name=''):
     return '<div class="pm-results">' + ''.join(out) + '</div>'
 
 
-PANEL_CSS = ('<style>#themearr-poster-panel .pm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}'
-             '#themearr-poster-panel .pm-card{border:1px solid #3a4864;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}'
-             '#themearr-poster-panel .pm-card img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#1c263b}'
-             '#themearr-poster-panel .pm-current{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}'
-             '#themearr-poster-panel .pm-current img,#themearr-poster-panel .pm-current .pm-empty{width:120px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#1c263b;display:flex;align-items:center;justify-content:center;font-size:.8rem}'
-             '#themearr-poster-panel .pm-replace{font-size:.8rem}#themearr-poster-panel form.pm-inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}'
-             '#themearr-poster-panel form.pm-inline input[type=search]{flex:1 1 220px;padding:10px}'
-             '#themearr-poster-panel .pm-results .pm-grid{margin:8px 0}'
-             '#themearr-poster-panel .pm-results{display:flex;flex-direction:column;gap:4px}'
-             '#themearr-poster-panel .pm-results>.pm-th{margin:12px 0 0}'
-             '#themearr-poster-panel .pm-group{border:1px dashed #4a5d80;border-radius:10px;padding:6px 10px;margin:6px 0}#themearr-poster-panel .pm-gh{margin:4px 0;font-size:.9rem;color:#cfe0f8}'
-             '#themearr-poster-panel .pm-src{color:#cfe0f8;font-weight:600}#themearr-poster-panel .pm-why{color:#9fb0cc}'
-             '#themearr-poster-panel .pm-weak{margin-top:10px;border:1px solid #3a4864;border-radius:10px;padding:8px 12px}#themearr-poster-panel .pm-weak>summary{cursor:pointer;color:#ffcf8a;font-weight:600}</style>')
+PANEL_CSS = ('<style>#preludarr-poster-panel .pm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:12px 0}'
+             '#preludarr-poster-panel .pm-card{border:1px solid #3a4864;border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}'
+             '#preludarr-poster-panel .pm-card img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#1c263b}'
+             '#preludarr-poster-panel .pm-current{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}'
+             '#preludarr-poster-panel .pm-current img,#preludarr-poster-panel .pm-current .pm-empty{width:120px;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#1c263b;display:flex;align-items:center;justify-content:center;font-size:.8rem}'
+             '#preludarr-poster-panel .pm-replace{font-size:.8rem}#preludarr-poster-panel form.pm-inline{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}'
+             '#preludarr-poster-panel form.pm-inline input[type=search]{flex:1 1 220px;padding:10px}'
+             '#preludarr-poster-panel .pm-results .pm-grid{margin:8px 0}'
+             '#preludarr-poster-panel .pm-results{display:flex;flex-direction:column;gap:4px}'
+             '#preludarr-poster-panel .pm-results>.pm-th{margin:12px 0 0}'
+             '#preludarr-poster-panel .pm-group{border:1px dashed #4a5d80;border-radius:10px;padding:6px 10px;margin:6px 0}#preludarr-poster-panel .pm-gh{margin:4px 0;font-size:.9rem;color:#cfe0f8}'
+             '#preludarr-poster-panel .pm-src{color:#cfe0f8;font-weight:600}#preludarr-poster-panel .pm-why{color:#9fb0cc}'
+             '#preludarr-poster-panel .pm-weak{margin-top:10px;border:1px solid #3a4864;border-radius:10px;padding:8px 12px}#preludarr-poster-panel .pm-weak>summary{cursor:pointer;color:#ffcf8a;font-weight:600}</style>')
 
 
 def panel(app, path, query):
@@ -585,7 +585,7 @@ def panel(app, path, query):
     state = app.poster_job_status(path)
     source = (record['provider'] if record and record['provider'] else 'automatic search') if has_poster else ''
     poster_url = '/poster?' + urllib.parse.urlencode({'path': path})
-    parts = [PANEL_CSS, '<section class="panel" id="themearr-poster-panel"><h3>Poster</h3><div class="pm-current">',
+    parts = [PANEL_CSS, '<section class="panel" id="preludarr-poster-panel"><h3>Poster</h3><div class="pm-current">',
              ('<img alt="Current poster" data-poster-current="' + _e(path) + '" src="' + _e(poster_url) + '">' if has_poster
               else '<div class="pm-empty" data-poster-current="' + _e(path) + '">No poster yet</div>'),
              '<div><p>', _e('Current poster from ' + source + '.' if has_poster else state['message']), '</p>']
@@ -667,7 +667,7 @@ def report(app):
         items = groups[key]
         body += ['<h3>', _e(titles[key]), ' (', str(len(items)), ')</h3>']
         if items:
-            body += ['<ul>'] + ['<li><a href="' + _e(_themes(r['path'])) + '#themearr-poster-panel">' + _e(r['name']) + '</a> <small class="muted">'
+            body += ['<ul>'] + ['<li><a href="' + _e(_themes(r['path'])) + '#preludarr-poster-panel">' + _e(r['name']) + '</a> <small class="muted">'
                                 + _e(r['library']) + '</small></li>' for r in items] + ['</ul>']
     return page(app, 'Missing posters', ''.join(body))
 
@@ -675,29 +675,29 @@ def report(app):
 # ------------------------------------------------- in-page poster popup (V1.6.3) ----
 # One accessible <dialog> shared by the manual poster picker (dashboard cards, Theme Browser) and the
 # Smart Matching V5 artwork preview. Opening, previewing, Back, Cancel and Close never change anything;
-# only "Use This Poster" posts a choice. All artwork is served by Themearr itself (never hot-linked).
+# only "Use This Poster" posts a choice. All artwork is served by Preludarr itself (never hot-linked).
 PICKER_ASSETS = r'''<style>
-#themearr-picker{width:min(920px,96vw);max-height:92vh;overflow:auto;padding:0;border:1px solid #4a6181;border-radius:12px;background:#111b2d;color:#eaf2ff}
-#themearr-picker::backdrop{background:rgba(5,10,20,.78)}
-#themearr-picker .tp-head{position:sticky;top:0;z-index:1;display:flex;gap:12px;justify-content:space-between;align-items:center;padding:12px 16px;background:#14233e;border-bottom:1px solid #324158}
-#themearr-picker .tp-head h2{margin:0;font-size:1.05rem;overflow-wrap:anywhere}
-#themearr-picker .tp-x{flex:0 0 auto;width:40px;height:40px;padding:0;font-size:1.4rem;line-height:1;background:transparent;border:1px solid #4a6181;border-radius:8px;color:#eaf2ff;cursor:pointer}
-#themearr-picker .tp-body{padding:16px}
-#themearr-picker .tp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin:12px 0}
-#themearr-picker .tp-card{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #324158;border-radius:10px;background:#0d1626;min-width:0}
-#themearr-picker .tp-thumb,#themearr-picker .tp-big .tp-art{width:100%;aspect-ratio:2/3;object-fit:contain;display:block;background:#1c263b;border-radius:6px}
-#themearr-picker .tp-thumb-btn{padding:0;border:0;background:none;cursor:zoom-in;width:100%}
-#themearr-picker .tp-t{font-weight:650;overflow-wrap:anywhere}
-#themearr-picker .tp-meta{color:#9baac5;font-size:.8rem;overflow-wrap:anywhere}
-#themearr-picker .tp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
-#themearr-picker .tp-actions button{flex:1 1 auto}
-#themearr-picker .tp-footer{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
-#themearr-picker .tp-big{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
-#themearr-picker .tp-big .tp-art{width:min(340px,100%)}
-#themearr-picker .tp-big dl{margin:0;flex:1 1 220px;min-width:0}
-#themearr-picker .tp-big dt{color:#9baac5;font-size:.8rem;margin-top:10px}
-#themearr-picker .tp-big dd{margin:2px 0 0;overflow-wrap:anywhere}
-#themearr-picker .tp-error{color:#ffb4b4}
+#preludarr-picker{width:min(920px,96vw);max-height:92vh;overflow:auto;padding:0;border:1px solid #4a6181;border-radius:12px;background:#111b2d;color:#eaf2ff}
+#preludarr-picker::backdrop{background:rgba(5,10,20,.78)}
+#preludarr-picker .tp-head{position:sticky;top:0;z-index:1;display:flex;gap:12px;justify-content:space-between;align-items:center;padding:12px 16px;background:#14233e;border-bottom:1px solid #324158}
+#preludarr-picker .tp-head h2{margin:0;font-size:1.05rem;overflow-wrap:anywhere}
+#preludarr-picker .tp-x{flex:0 0 auto;width:40px;height:40px;padding:0;font-size:1.4rem;line-height:1;background:transparent;border:1px solid #4a6181;border-radius:8px;color:#eaf2ff;cursor:pointer}
+#preludarr-picker .tp-body{padding:16px}
+#preludarr-picker .tp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;margin:12px 0}
+#preludarr-picker .tp-card{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid #324158;border-radius:10px;background:#0d1626;min-width:0}
+#preludarr-picker .tp-thumb,#preludarr-picker .tp-big .tp-art{width:100%;aspect-ratio:2/3;object-fit:contain;display:block;background:#1c263b;border-radius:6px}
+#preludarr-picker .tp-thumb-btn{padding:0;border:0;background:none;cursor:zoom-in;width:100%}
+#preludarr-picker .tp-t{font-weight:650;overflow-wrap:anywhere}
+#preludarr-picker .tp-meta{color:#9baac5;font-size:.8rem;overflow-wrap:anywhere}
+#preludarr-picker .tp-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+#preludarr-picker .tp-actions button{flex:1 1 auto}
+#preludarr-picker .tp-footer{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+#preludarr-picker .tp-big{display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start}
+#preludarr-picker .tp-big .tp-art{width:min(340px,100%)}
+#preludarr-picker .tp-big dl{margin:0;flex:1 1 220px;min-width:0}
+#preludarr-picker .tp-big dt{color:#9baac5;font-size:.8rem;margin-top:10px}
+#preludarr-picker .tp-big dd{margin:2px 0 0;overflow-wrap:anywhere}
+#preludarr-picker .tp-error{color:#ffb4b4}
 .tp-secondary{background:#52617c!important;color:#ffffff!important}
 .tp-noart{display:flex;align-items:center;justify-content:center;text-align:center;color:#9baac5;font-size:.85rem;padding:8px;box-sizing:border-box;background:#1c263b;border-radius:6px}
 .poster-tools{display:flex;flex-direction:column;gap:8px;margin:0 0 8px}
@@ -713,13 +713,13 @@ PICKER_ASSETS = r'''<style>
 .sm-info p{margin:4px 0}
 .sm-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .sm-actions form{margin:0}
-@media(max-width:640px){#themearr-picker .tp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#themearr-picker .tp-body{padding:12px}.sm-art,.sm-art img,.sm-art .tp-noart{width:110px;height:165px}}
-@media(max-width:340px){#themearr-picker .tp-grid{grid-template-columns:1fr}}
+@media(max-width:640px){#preludarr-picker .tp-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#preludarr-picker .tp-body{padding:12px}.sm-art,.sm-art img,.sm-art .tp-noart{width:110px;height:165px}}
+@media(max-width:340px){#preludarr-picker .tp-grid{grid-template-columns:1fr}}
 </style>
-<script>/* themearr-poster-picker (V1.6.3) */
+<script>/* preludarr-poster-picker (V1.6.3) */
 (function () {
   "use strict";
-  if (window.themearrPicker) return;
+  if (window.preludarrPicker) return;
   function el(tag, attrs, kids) {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) {
@@ -736,7 +736,7 @@ PICKER_ASSETS = r'''<style>
     return img;
   }
   const button = (text, on, secondary, extra) => el('button', Object.assign({type: 'button', text, on, class: secondary ? 'tp-secondary' : null}, extra || {}));
-  const dlg = el('dialog', {id: 'themearr-picker', 'aria-labelledby': 'tp-title'});
+  const dlg = el('dialog', {id: 'preludarr-picker', 'aria-labelledby': 'tp-title'});
   const heading = el('h2', {id: 'tp-title'});
   const body = el('div', {class: 'tp-body'});
   dlg.append(el('div', {class: 'tp-head'}, [heading, button('×', () => dlg.close(), false, {class: 'tp-x', 'aria-label': 'Close'})]), body);
@@ -833,7 +833,7 @@ PICKER_ASSETS = r'''<style>
         if (!result.ok) throw new Error(result.message);
         dlg.close();
         refresh(path);
-        document.dispatchEvent(new CustomEvent('themearr:poster-chosen', {detail: {path, message: result.message}}));
+        document.dispatchEvent(new CustomEvent('preludarr:poster-chosen', {detail: {path, message: result.message}}));
       } catch (e) { error.textContent = e.message; use.disabled = false; use.textContent = 'Use This Poster'; }
     });
     view('Use this poster?', [
@@ -865,7 +865,7 @@ PICKER_ASSETS = r'''<style>
     const img = event.target;
     if (img && img.tagName === 'IMG' && img.hasAttribute('data-noart')) img.replaceWith(el('div', {class: 'tp-noart', text: img.getAttribute('data-noart')}));
   }, true);
-  window.themearrPicker = {open: openPicker, refresh, pickButton(path, name) {
+  window.preludarrPicker = {open: openPicker, refresh, pickButton(path, name) {
     return el('button', {type: 'button', 'data-poster-pick': path, 'data-poster-name': name, text: 'Select Poster Manually'});
   }};
 })();

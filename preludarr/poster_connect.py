@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Themearr Settings > Connect: poster provider credentials (stdlib only).
+"""Preludarr Settings > Connect: poster provider credentials (stdlib only).
 
 No secret is rendered back to a browser, placed into logs or stored in the media tree.
 Credentials are written to a private, atomically replaced /config JSON file.
@@ -217,26 +217,26 @@ def panel_html(config, notice=""):
         tmdb_status = tvdb_status = pin_status = 'Configuration unavailable'
         warning = '<p role="alert">Stored poster configuration cannot be read safely. Check file permissions.</p>'
     css = '''<style>
-#themearr-poster-connect{margin:24px 0;padding:23px;border:1px solid #485c7b;background:#1c283e;border-radius:14px;color:#edf4ff}
-#themearr-poster-connect *{box-sizing:border-box}
-#themearr-poster-connect h2,#themearr-poster-connect h3{color:#f6f9ff}
-#themearr-poster-connect .pc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
-#themearr-poster-connect .pc-card{padding:18px;border:1px solid #455a7a;background:#24334e;border-radius:11px}
-#themearr-poster-connect p{line-height:1.5;color:#c5d4ea}
-#themearr-poster-connect label{display:block;margin:11px 0 4px;font-weight:600;color:#fff}
-#themearr-poster-connect input,#themearr-poster-connect select{display:block;width:100%;padding:11px;background:#101c30;color:#fff;border:1px solid #647da0;border-radius:7px}
-#themearr-poster-connect .pc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#themearr-poster-connect button{color:#fff;background:#446de5;border:0;border-radius:7px;padding:10px 12px;cursor:pointer;font-weight:600}
-#themearr-poster-connect button.pc-subtle{background:#46546d}
-#themearr-poster-connect button.pc-danger{background:#9b394a}
-#themearr-poster-connect a{color:#a7c9ff;text-decoration:underline}
-#themearr-poster-connect .pc-status{color:#b4e1fa;font-weight:600}
-#themearr-poster-connect .pc-feedback{margin-top:12px;padding:10px 12px;border-radius:7px;min-height:20px;font-weight:650;color:#dce7ff}
-#themearr-poster-connect .pc-feedback:empty{display:none}
-#themearr-poster-connect .pc-feedback.pc-ok{background:#173d37;color:#baffdc;border:1px solid #3b9b78}
-#themearr-poster-connect .pc-feedback.pc-error{background:#492a34;color:#ffe0e6;border:1px solid #b56a79}
-#themearr-poster-connect .pc-feedback.pc-busy{background:#293d65;color:#e1edff;border:1px solid #5279b0}
-#themearr-poster-connect button:disabled{opacity:.6;cursor:wait}
+#preludarr-poster-connect{margin:24px 0;padding:23px;border:1px solid #485c7b;background:#1c283e;border-radius:14px;color:#edf4ff}
+#preludarr-poster-connect *{box-sizing:border-box}
+#preludarr-poster-connect h2,#preludarr-poster-connect h3{color:#f6f9ff}
+#preludarr-poster-connect .pc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+#preludarr-poster-connect .pc-card{padding:18px;border:1px solid #455a7a;background:#24334e;border-radius:11px}
+#preludarr-poster-connect p{line-height:1.5;color:#c5d4ea}
+#preludarr-poster-connect label{display:block;margin:11px 0 4px;font-weight:600;color:#fff}
+#preludarr-poster-connect input,#preludarr-poster-connect select{display:block;width:100%;padding:11px;background:#101c30;color:#fff;border:1px solid #647da0;border-radius:7px}
+#preludarr-poster-connect .pc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#preludarr-poster-connect button{color:#fff;background:#446de5;border:0;border-radius:7px;padding:10px 12px;cursor:pointer;font-weight:600}
+#preludarr-poster-connect button.pc-subtle{background:#46546d}
+#preludarr-poster-connect button.pc-danger{background:#9b394a}
+#preludarr-poster-connect a{color:#a7c9ff;text-decoration:underline}
+#preludarr-poster-connect .pc-status{color:#b4e1fa;font-weight:600}
+#preludarr-poster-connect .pc-feedback{margin-top:12px;padding:10px 12px;border-radius:7px;min-height:20px;font-weight:650;color:#dce7ff}
+#preludarr-poster-connect .pc-feedback:empty{display:none}
+#preludarr-poster-connect .pc-feedback.pc-ok{background:#173d37;color:#baffdc;border:1px solid #3b9b78}
+#preludarr-poster-connect .pc-feedback.pc-error{background:#492a34;color:#ffe0e6;border:1px solid #b56a79}
+#preludarr-poster-connect .pc-feedback.pc-busy{background:#293d65;color:#e1edff;border:1px solid #5279b0}
+#preludarr-poster-connect button:disabled{opacity:.6;cursor:wait}
 </style>'''
     cards = []
     for provider, title, status, link, detail in (
@@ -271,7 +271,7 @@ def panel_html(config, notice=""):
                 'No changes - enter a key to save'}
     note_html = ('<p role="status" style="border:1px solid #617aa2;padding:10px;background:#304565">'
                  + _esc(notice) + '</p>') if notice in accepted else ''
-    return (css + '''<section id="themearr-poster-connect" aria-labelledby="pc-title">
+    return (css + '''<section id="preludarr-poster-connect" aria-labelledby="pc-title">
 <h2 id="pc-title">🖼️ Poster Providers</h2>
 <p>Manage TMDB and TVDB credentials for Poster Recovery. Keys are private, never shown after saving. New credentials are used without restarting Preludarr. Already cached posters are retained.</p>
 %s%s<div class="pc-grid">%s</div>
@@ -288,7 +288,7 @@ def panel_html(config, notice=""):
 _INLINE_TEST_JS = r"""<script>
 (() => {
  "use strict";
- const root = document.getElementById("themearr-poster-connect");
+ const root = document.getElementById("preludarr-poster-connect");
  if (!root) return;
  for (const form of root.querySelectorAll('form[action="/poster-connect-action"]')) {
   const provider = form.querySelector('input[name="provider"]')?.value;
@@ -398,7 +398,7 @@ def render_connect_page(handler, config, original_page, roots, db):
 def _safe_redirect(handler, message):
     query = urllib.parse.urlencode({'poster_notice': message})
     handler.send_response(303)
-    handler.send_header('Location', '/media-servers?' + query + '#themearr-poster-connect')
+    handler.send_header('Location', '/media-servers?' + query + '#preludarr-poster-connect')
     handler.send_header('Cache-Control', 'no-store')
     handler.end_headers()
 

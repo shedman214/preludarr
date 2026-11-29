@@ -1,23 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Settings → Media Management → Root Folders (Themearr V1.7.2, Sonarr/Radarr style).
+"""Settings → Media Management → Root Folders (Preludarr V1.7.2, Sonarr/Radarr style).
 
 A root folder is a PARENT folder; every direct sub-folder of it is one series or movie. Preludarr 1.11: the root's type
-(Anime / Anime Movies / Shows / Movies, see kinds) decides which theme sources are used. Themearr's
+(Anime / Anime Movies / Shows / Movies, see kinds) decides which theme sources are used. Preludarr's
 existing code already works on `app.ROOTS` = [(library type, Path)] and only ever touches direct children of
 a registered root, so this module just manages that list (updated in place) plus a small JSON file.
 
 Safety: registering, editing or removing a root never creates, renames, moves or deletes anything on disk.
-Browsing and new roots are limited to the library volumes Docker mounts into Themearr (TV_ROOT/MOVIE_ROOT,
-or THEMEARR_LIBRARY_MOUNTS); hidden folders and symlinks are not offered; roots cannot be nested.
+Browsing and new roots are limited to the library volumes Docker mounts into Preludarr (TV_ROOT/MOVIE_ROOT,
+or PRELUDARR_LIBRARY_MOUNTS); hidden folders and symlinks are not offered; roots cannot be nested.
 """
 import html
 import json
+import legacy_names
 import os
 import threading
 import urllib.parse
 from pathlib import Path
 
-FILE = 'themearr_root_folders.json'
+FILE = 'preludarr_root_folders.json'
 from kinds import TYPES, label as type_label, is_regular  # Preludarr 1.11: four types
 MAX_ROOTS = 20
 MAX_LIST = 300
@@ -30,8 +31,8 @@ def _e(value):
 
 
 def mounts():
-    """Library volumes Preludarr may browse: THEMEARR_LIBRARY_MOUNTS (or PRELUDARR_LIBRARY_MOUNTS), else /media plus the original TV/Movie roots."""
-    raw = os.getenv('THEMEARR_LIBRARY_MOUNTS', '')
+    """Library volumes Preludarr may browse: PRELUDARR_LIBRARY_MOUNTS (older THEMEARR_/SPLICARR_ names still work), else /media plus the original TV/Movie roots."""
+    raw = legacy_names.env('LIBRARY_MOUNTS')
     items = [x.strip() for x in raw.split(',') if x.strip()] or ['/media', os.getenv('TV_ROOT', '/anime'), os.getenv('MOVIE_ROOT', '/movies')]
     out = []
     for item in items:
@@ -489,8 +490,8 @@ def page(app, handler):
 
 def _summary(counts):
     labels = {'shows': 'titles', 'posters': 'posters', 'poster_images': 'poster images', 'media_ids': 'Sonarr/Radarr ids', 'show_added': 'added dates',
-              'theme_queue': 'queue items', 'theme_profiles': 'theme profiles', 'themearr_media_servers_v1.json': 'media-server mappings', 'themearr_v4_matches.json': 'remembered matches',
-              'themearr_arr.json': 'Sonarr/Radarr path mappings', 'themearr_library_health.json': 'health notes', 'recycle_bin': 'recycle-bin items'}
+              'theme_queue': 'queue items', 'theme_profiles': 'theme profiles', 'preludarr_media_servers_v1.json': 'media-server mappings', 'preludarr_v4_matches.json': 'remembered matches',
+              'preludarr_arr.json': 'Sonarr/Radarr path mappings', 'preludarr_library_health.json': 'health notes', 'recycle_bin': 'recycle-bin items'}
     parts = [f'{v:,} {labels[k]}' for k, v in counts.items() if v and k in labels]
     return ', '.join(parts) or 'nothing needed moving'
 

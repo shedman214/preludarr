@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Library Health / Path Validator (Themearr V1.9.3, ROADMAP Feature 15).
+"""Library Health / Path Validator (Preludarr V1.9.3, ROADMAP Feature 15).
 
 Strictly read-only: it never writes test files, never changes folders, theme files, Docker mappings,
 permissions or media-server settings. It reports and explains; fixing stays with the user (or with
@@ -7,7 +7,7 @@ existing, confirmed tools such as Permissions → Fix existing theme.mp3 files).
 
 * Root folders  — exists / readable / writable (os.access + statvfs only), free space, mount source and
                   read-only mounts from /proc/self/mountinfo.
-* Path mapping  — Host (mount info) → Themearr → Plex / Jellyfin / Emby → Sonarr / Radarr. Media-server
+* Path mapping  — Host (mount info) → Preludarr → Plex / Jellyfin / Emby → Sonarr / Radarr. Media-server
                   paths come from the server's own API for up to SAMPLE already-mapped titles per root.
                   Anything that can't be checked is shown as "Not verified" with the reason.
 * Health scan   — background, read-only walk of every registered title folder (see FINDINGS).
@@ -22,9 +22,11 @@ import threading
 import time
 import urllib.parse
 from collections import Counter
+
+import legacy_names
 from pathlib import Path, PurePosixPath
 
-FILE = 'themearr_library_health.json'
+FILE = 'preludarr_library_health.json'
 SAMPLE = 8                # media-server items checked per root per scan
 SPACING = 0.25            # seconds between media-server requests (throttle)
 MIN_FREE = 50 * 1024 * 1024
@@ -55,7 +57,7 @@ FINDINGS = {
     'nested_theme': ('info', 'theme.mp3 in a sub-folder', 'A theme.mp3 inside a season/extras folder. Plex/Jellyfin only use the one in the title folder.',
                      'Move it to the title folder if it is the right song, or remove it.'),
     'stray_temp': ('info', 'Leftover temporary file', 'A temporary file from an interrupted install is still in the folder.',
-                   'Safe to delete .themearr-theme.tmp once no install is running.'),
+                   'Safe to delete .preludarr-theme.tmp (or .themearr-theme.tmp from an older release) once no install is running.'),
     'state_mismatch': ('info', 'List out of date', 'Preludarr’s list and the folder disagree about whether a theme is installed.',
                        'Scan the root folder (Media Management) to refresh the list.'),
     'wrong_owner': ('info', 'Wrong owner / group', 'theme.mp3 belongs to a different user or group than your Permissions settings (other programs may not be able to change it).',
@@ -334,7 +336,7 @@ def _check_folder(folder, state, perms, found, ro_mount=False):
         low = name.lower()
         if name != 'theme.mp3' and low.startswith('theme.') and low.endswith(OTHER_THEME_EXT + ('.mp3',)):
             add('duplicate_theme', name)
-    if '.themearr-theme.tmp' in names:
+    if '.preludarr-theme.tmp' in names or legacy_names.OLD_STAGED_THEME in names:
         add('stray_temp')
     for e in entries:
         try:
@@ -428,7 +430,7 @@ def start_scan(app):
             print('Library health scan failed: ' + type(error).__name__, flush=True)
         finally:
             _RUN['running'] = False
-    threading.Thread(target=worker, name='themearr-library-health', daemon=True).start()
+    threading.Thread(target=worker, name='preludarr-library-health', daemon=True).start()
 
 
 def status():
@@ -444,7 +446,7 @@ def title_box(config, path):
     items = [f for f in title_findings(config, path) if FINDINGS[f['kind']][0] != 'info' or f['kind'] in ('duplicate_theme', 'nested_theme')]
     if not items:
         return ''
-    parts = ['<div class="panel" id="themearr-health-note" role="note" style="border-color:#e0b85f;background:#3a321c">',
+    parts = ['<div class="panel" id="preludarr-health-note" role="note" style="border-color:#e0b85f;background:#3a321c">',
              '<h3 style="margin-top:0">⚠ Library Health</h3><ul style="margin:0;padding-left:18px">']
     for f in items:
         sev, title, meaning, fix = FINDINGS[f['kind']]

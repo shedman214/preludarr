@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Themearr custom audio uploads; isolated opt-in extension for v0.7."""
+"""Preludarr custom audio uploads; isolated opt-in extension for v0.7."""
 import html
 import json
 import mmap
@@ -76,7 +76,7 @@ def sweep_stale(config, max_age=3600):
  config = Path(config)
  cutoff = time.time() - max_age
  removed = 0
- for directory in config.glob('themearr-custom-upload-*'):
+ for directory in [*config.glob('preludarr-custom-upload-*'), *config.glob(__import__('legacy_names').OLD_UPLOAD_PREFIX + '*')]:
   try:
    if directory.is_dir() and not directory.is_symlink() and directory.stat().st_mtime < cutoff:
     _stage_remove(directory, config)
@@ -122,7 +122,7 @@ def _stage_remove(directory, config):
  directory = Path(directory)
  config = Path(config)
  if (directory.parent == config and
-     directory.name.startswith('themearr-custom-upload-') and
+     directory.name.startswith('preludarr-custom-upload-') and
      not directory.is_symlink()):
   shutil.rmtree(directory, ignore_errors=True)
 
@@ -145,7 +145,7 @@ def copy_for_studio(config, token, destination):
   if not item:
    raise ValueError('Upload review expired.')
   stage = Path(item['stage'])
-  if stage.parent != Path(config) or not stage.name.startswith('themearr-custom-upload-') or stage.is_symlink():
+  if stage.parent != Path(config) or not stage.name.startswith('preludarr-custom-upload-') or stage.is_symlink():
    raise ValueError('Invalid upload stage.')
   __import__('theme_studio').copy_source(stage/'uploaded.audio', destination)
   return item['folder'], {'source':'Custom upload','song':Path(item['filename'].replace(chr(92),'/')).name}
@@ -232,7 +232,7 @@ def review(handler, config, roots, db, issue_confirmation, css=''):
   _expire(config)
   if len(_PENDING) >= 2:
    return handler.send(429, 'Two uploads are already awaiting confirmation', 'text/plain')
-  stage = Path(tempfile.mkdtemp(prefix='themearr-custom-upload-', dir=config))
+  stage = Path(tempfile.mkdtemp(prefix='preludarr-custom-upload-', dir=config))
   selected = ''
   try:
    raw = stage / 'request.bin'

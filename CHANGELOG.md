@@ -9,6 +9,20 @@ Versions follow [Semantic Versioning](https://semver.org/):
 
 Each release says what changed for users. Upgrades keep your data, settings and backups unless a release says otherwise.
 
+## [1.20.0] — 2026-11-29
+
+Preludarr finishes leaving its old name behind. Nothing changes in how you use it, and nothing needs to be done.
+
+### 🔄 Changed
+- **Every stored name is Preludarr's own.** Settings files (`themearr_*.json` → `preludarr_*.json`), the sign-in account folder, two poster-request database tables, the theme history folder inside each title (`.themearr-recovery` → `.preludarr-recovery`) and the backup format now use the Preludarr name.
+- **Automatic, one-time move on upgrade.** On the first start, each old settings file is renamed once. An existing Preludarr file is never overwritten, and links are never followed. Theme history folders are renamed the first time each title's history is used; if a library is read-only, the old folder keeps working.
+
+### ⚠️ Upgrade notes
+- **Sign in again after updating, as after every update.** The sign-in cookie now has the Preludarr name as well.
+- **Backups from older versions still restore.** Their settings come back under the new names.
+- **Unraid templates keep working.** Old `THEMEARR_*` and `SPLICARR_*` settings still apply, with the same priority as before.
+- **Jellyfin and Emby stay signed in.** Preludarr keeps the device ID that your saved media-server tokens belong to.
+
 ## [1.19.1] — 2026-11-28
 
 A small layout fix for Theme Studio.
