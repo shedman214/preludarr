@@ -513,21 +513,22 @@ def _renamed_panel(app):
                   '<code>', _e(rel(pairs[0][0])), '</code> → <code>', _e(rel(pairs[0][1])), '</code>). Their saved data '
                   '(matches, theme history, posters, ids, media-server mappings) still belongs to the old name.</p>',
                   '<details><summary>Show the renamed folders</summary><ul>',
-                  *[f'<li><code>{_e(rel(o))}</code> → <code>{_e(rel(n))}</code></li>' for o, n in pairs[:200]],
+                  *[f'<li><code>{_e(rel(o))}</code> → <code>{_e(rel(n))}</code></li>' for o, n in pairs],
                   '</ul></details>',
                   '<form method="post" action="/media-management/renamed">',
-                  '<label class="check"><input type="checkbox" name="confirm" value="1" required> Move the saved data to the new folder names</label> ',
+                  '<label class="check"><input type="checkbox" name="confirm" value="1" required> Move the saved data of all ', f'{len(pairs):,}', ' listed titles to their new folder names</label> ',
                   '<button type="submit">Reconnect renamed folders</button></form>',
                   '<p class="muted">Only certain matches are listed: the same title once years and ID tags are ignored, in the same root folder or else one other root folder of the same kind, '
-                  'with no conflicting year or provider ID. Where the new folder already has its own data, that data is kept. Nothing on disk is touched.</p>']
+                  'with no conflicting year or provider ID. The new folder keeps its own remembered match and mappings; dates keep the earlier one, '
+                  'posters the one with an image, and provider IDs are combined. Nothing on disk is touched.</p>']
     if ambiguous:
         parts += ['<p><strong>', f'{len(ambiguous):,}', '</strong> old title(s) look renamed but could match more than one folder, or their year or IDs disagree. '
-                  'They are left alone:</p><ul>', *[f'<li><code>{_e(rel(o))}</code></li>' for o in ambiguous[:50]], '</ul>']
+                  'They are left alone:</p><ul>', *[f'<li><code>{_e(rel(o))}</code></li>' for o in ambiguous], '</ul>']
     if gone:
         parts += ['<p><strong>', f'{len(gone):,}', '</strong> old title(s) have no folder any more and no renamed folder was found.</p>',
-                  '<details><summary>Show them</summary><ul>', *[f'<li><code>{_e(o)}</code></li>' for o in gone[:200]], '</ul></details>',
+                  '<details><summary>Show them</summary><ul>', *[f'<li><code>{_e(o)}</code></li>' for o in gone], '</ul></details>',
                   '<form method="post" action="/media-management/forget-gone">',
-                  '<label class="check"><input type="checkbox" name="confirm" value="1" required> Remove these old titles from the library list</label> ',
+                  '<label class="check"><input type="checkbox" name="confirm" value="1" required> Remove all ', f'{len(gone):,}', ' listed old titles from the library list</label> ',
                   '<button type="submit">Forget old titles</button></form>']
     return parts + ['</section>']
 
@@ -561,8 +562,10 @@ def post(app, handler, redirect):
         elif route == '/media-management/renamed':
             if f('confirm') != '1':
                 raise ValueError('Tick the confirmation box to reconnect the renamed folders.')
-            n = __import__('title_moves').reconnect(app)
+            n, failed = __import__('title_moves').reconnect(app)
             msg = '%d renamed title folder(s) reconnected; their saved data now belongs to the new folder names.' % n
+            if failed:
+                msg += ' %d could not be moved (see the log) and are still listed.' % len(failed)
         elif route == '/media-management/forget-gone':
             if f('confirm') != '1':
                 raise ValueError('Tick the confirmation box to forget the old titles.')

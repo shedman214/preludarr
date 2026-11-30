@@ -5,8 +5,9 @@
 The old record stays "unavailable" so nothing saved is lost. candidates() pairs it with its new folder only when the
 pairing is certain: the old folder is gone, exactly one current folder has the same title once years and ID tags are
 ignored (looked for in the same root first, then in the other roots of the same kind), that folder is claimed by no other old record, and no year or provider ID disagrees.
-reconnect() then moves the saved data (matches, history, posters, mappings, ...) with path_moves.remap; where the new
-folder already has a record of its own, that record wins. forget() removes old records the user chooses to drop.
+reconnect() then moves the saved data (matches, history, posters, mappings, ...) with path_moves.remap and its merge
+rules: the new folder's own remembered match, mappings, suggestions and retry state are kept; dates keep the
+earlier/baseline one, posters the record whose image exists, provider IDs are merged. forget() removes old records the user chooses to drop.
 Nothing on disk outside /config is touched.
 """
 import os
@@ -83,7 +84,8 @@ def candidates(app):
         new = matches[0]
         old_year, new_year = app.year(name), app.year(Path(new).name)
         if (len(matches) != 1 or (old_year and new_year and old_year != new_year)
-                or not _agree(_tags(name), _tags(Path(new).name)) or not _agree(ids[old], ids.get(new, {}))):
+                or not _agree({**ids[old], **_tags(name)}, {**ids.get(new, {}), **_tags(Path(new).name)})
+                or not _agree(_tags(name), ids.get(new, {})) or not _agree(ids[old], _tags(Path(new).name))):
             ambiguous.append(old)
             continue
         claims[new].append(old)
@@ -94,18 +96,35 @@ def candidates(app):
     return {'pairs': sorted(pairs), 'ambiguous': sorted(ambiguous), 'gone': sorted(gone)}
 
 
+def _settings_writable(app):
+    """remap rewrites JSON settings after the database; check first that it can, so no title is left half-moved."""
+    config = Path(app.CONFIG)
+    files = [config / name for name in path_moves.JSON_FILES if (config / name).is_file()]
+    return os.access(config, os.W_OK) and all(os.access(f, os.W_OK) for f in files)
+
+
 def reconnect(app, olds=None):
-    """Move saved data for the still-certain pairs (all of them, or only `olds`). Returns the number of titles moved."""
+    """Move saved data for the still-certain pairs (all of them, or only `olds`), one title at a time.
+    Returns (moved, failed)."""
+    if not _settings_writable(app):
+        raise ValueError('The config folder or a settings file is not writable; nothing was moved.')
     pairs = candidates(app)['pairs']
     if olds is not None:
         wanted = set(olds)
         pairs = [p for p in pairs if p[0] in wanted]
+    moved, failed = 0, []
     for old, new in pairs:
-        path_moves.remap(app, old, new, log_event=False)
-    if pairs:
+        try:
+            path_moves.remap(app, old, new, log_event=False)
+            moved += 1
+        except (OSError, ValueError) as error:
+            failed.append(old)
+            print(f'Preludarr could not reconnect {old}: {type(error).__name__}', flush=True)
+    if moved or failed:
         app.event('Root folders', 'renamed folders reconnected',
-                  f'{len(pairs)} renamed title folder(s): saved data moved to the new folder names')
-    return len(pairs)
+                  f'{moved} renamed title folder(s): saved data moved to the new folder names'
+                  + (f'; {len(failed)} could not be moved (see the log)' if failed else ''))
+    return moved, failed
 
 
 def forget(app, olds):
@@ -117,9 +136,10 @@ def forget(app, olds):
         tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         for p in chosen:
             c.execute("DELETE FROM shows WHERE path=? AND state='unavailable'", (p,))
-            for table in ('title_availability', 'theme_retry'):
-                if table in tables:
-                    c.execute(f'DELETE FROM {table} WHERE path=?', (p,))  # nosec B608 - table names are the fixed tuple above
+            if 'title_availability' in tables:
+                c.execute('DELETE FROM title_availability WHERE path=?', (p,))
+            if 'theme_retry' in tables:
+                c.execute('DELETE FROM theme_retry WHERE path=?', (p,))
     if chosen:
         app.event('Root folders', 'old titles forgotten', f'{len(chosen)} title(s) whose folders are gone were removed from the library list')
     return len(chosen)

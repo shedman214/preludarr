@@ -31,19 +31,20 @@ def check(name, ok, detail=''):
 
 
 app.ROOTS.append(('Shows', shows))
-old_names = ['Air Gear', 'Another', 'Twins', 'Twins!', 'Kanon (2002)', 'Gone Show', 'Clash [tvdbid-1]', 'Castlevania', 'Moved Film']
+old_names = ['Air Gear', 'Another', 'Twins', 'Twins!', 'Kanon (2002)', 'Gone Show', 'Clash [tvdbid-1]', 'Castlevania', 'Moved Film', 'Tagged']
 for name in old_names:
     (anime / name).mkdir()
 app.discover()
 olds = {n: str(anime / n) for n in old_names}
 with app.db() as c:
     c.execute('INSERT INTO media_ids(path,tvdb,source) VALUES(?,?,?)', (olds['Another'], 100, 'sonarr'))
+    c.execute('INSERT INTO media_ids(path,tvdb,source) VALUES(?,?,?)', (olds['Tagged'], 5, 'sonarr'))
     c.execute('UPDATE show_added SET added=111 WHERE path=?', (olds['Air Gear'],))
 (work / 'config' / 'preludarr_v4_matches.json').write_text(json.dumps({olds['Air Gear']: {'slug': 'air-gear'},
                                                                          olds['Another']: {'slug': 'another-old'}}))
 # The renames happen on disk; the next scan marks the old records unavailable.
 for old, new in (('Air Gear', 'Air Gear (2006)'), ('Another', 'Another (2012)'), ('Twins', 'Twins (2020)'),
-                 ('Kanon (2002)', 'Kanon (2006)'), ('Clash [tvdbid-1]', 'Clash [tvdbid-2]')):
+                 ('Kanon (2002)', 'Kanon (2006)'), ('Clash [tvdbid-1]', 'Clash [tvdbid-2]'), ('Tagged', 'Tagged [tvdbid-6]')):
     os.rename(anime / old, anime / new)
 os.rmdir(anime / 'Twins!')
 os.rmdir(anime / 'Gone Show')
@@ -66,6 +67,7 @@ check('A folder moved to another root of the same kind is paired', pairs.get(old
 check('Two old records claiming one new folder are left alone', olds['Twins'] in found['ambiguous'] and olds['Twins!'] in found['ambiguous'])
 check('A different year is never paired', olds['Kanon (2002)'] in found['ambiguous'])
 check('A conflicting provider ID tag is never paired', olds['Clash [tvdbid-1]'] in found['ambiguous'])
+check('A saved provider ID that disagrees with the new folder\'s ID tag is never paired', olds['Tagged'] in found['ambiguous'])
 check('A TV title is never paired with a movie folder, and a vanished folder is reported as gone',
       olds['Moved Film'] in found['gone'] and olds['Gone Show'] in found['gone'])
 check('Finding the pairs changes nothing', len(found['pairs']) == 3
@@ -90,6 +92,9 @@ def submit(path, text):
 
 check('Without the confirmation nothing moves', 'Tick the confirmation box' in submit('/media-management/renamed', 'x=1')
       and len(tm.candidates(app)['pairs']) == 3)
+with patch.object(tm.os, 'access', return_value=False):
+    refused = submit('/media-management/renamed', 'confirm=1')
+check('If the settings cannot be written, nothing is moved', 'not writable' in refused and len(tm.candidates(app)['pairs']) == 3, refused)
 message = submit('/media-management/renamed', 'confirm=1')
 matches = json.loads((work / 'config' / 'preludarr_v4_matches.json').read_text())
 with app.db() as c:

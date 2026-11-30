@@ -18,7 +18,7 @@ When Sonarr or Radarr renames a title folder, Preludarr can now bring its saved 
 - **Forget old titles.** Titles whose folder no longer exists anywhere can be removed from the library list, after confirmation.
 
 ### 🔄 Changed
-- **Only certain matches.** A folder is paired only when exactly one current folder has the same title once years and ID tags are ignored, and no year or provider ID disagrees. Anything less certain is listed and left alone. Where the new folder already has saved data of its own, that data is kept.
+- **Only certain matches.** A folder is paired only when exactly one current folder has the same title once years and ID tags are ignored, and no year or provider ID disagrees. Anything less certain is listed and left alone. Where the new folder already has saved data of its own, its remembered match and mappings are kept; dates keep the earlier one, posters the one with an image, and provider IDs are combined.
 - **Root folder moves** now keep the new location's remembered match when both locations have one.
 
 ## [1.20.0] — 2026-11-29
