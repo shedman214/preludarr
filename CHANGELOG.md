@@ -9,6 +9,14 @@ Versions follow [Semantic Versioning](https://semver.org/):
 
 Each release says what changed for users. Upgrades keep your data, settings and backups unless a release says otherwise.
 
+## [1.21.1] — 2026-12-18
+
+A small fix so you can add a Games root folder straight from the Add Root Folder dialog.
+
+### 🔧 Fixed
+- **Games in Add Root Folder.** The Add Root Folder dialog now offers the Games (RomM) type, with a short explanation. Before, Games could only be chosen when editing an existing root folder.
+- **Game folders appear right away.** Saving a working RomM connection now creates the game folders immediately, so a Games root folder added before connecting RomM no longer waits for the next scan.
+
 ## [1.21.0] — 2026-12-18
 
 Your games get theme music too: connect RomM, add a Games root folder, and Preludarr finds each game's title theme.
