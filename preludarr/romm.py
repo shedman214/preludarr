@@ -272,6 +272,16 @@ def connect_html(config, notice=''):
     return ''.join(parts)
 
 
+def _sync_after_save(app):
+    try:
+        results = sync_all(app)
+        if results and hasattr(app, 'job'):
+            for (kind, root) in [(k, r) for k, r in app.ROOTS if __import__('kinds').is_game(k)]:
+                app.job(False, root=root)  # index the new folders
+    except Exception as error:
+        print(f'RomM sync after saving failed ({type(error).__name__})', flush=True)
+
+
 def post(app, handler, redirect):
     msg = ''
     try:
@@ -298,6 +308,9 @@ def post(app, handler, redirect):
                 d['status'] = {'ok': ok, 'message': text, 'at': int(time.time())}
                 save(app.CONFIG, d)
                 msg = ('✓ Saved. ' if ok else '✗ Saved, but not connected. ') + text
+                if ok and d['enabled'] and hasattr(app, 'ROOTS'):
+                    # A Games root added before RomM was connected gets its folders now, not at the next scan.
+                    threading.Thread(target=_sync_after_save, args=(app,), daemon=True).start()
             elif action == 'remove':
                 save(app.CONFIG, {'url': '', 'token': '', 'enabled': False, 'status': {}})
                 msg = '✓ RomM connection removed. Game folders and their themes were left untouched.'

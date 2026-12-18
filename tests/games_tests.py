@@ -184,5 +184,12 @@ import auto_themes  # noqa: E402
 src = open('/src/preludarr/auto_themes.py').read()
 check('Automatic Themes includes Games', "'Games'" in src.split('s.library IN', 1)[1].split(')', 1)[0])
 
+# ---- Add Root Folder dialog offers every type (it is written out separately from the edit form)
+rf_src = open('/src/preludarr/root_folders.py').read()
+dialog = rf_src.split('<select name="type">', 1)[1].split('</select>', 1)[0]
+check('Add Root Folder dialog lists every type', all(f'value="{k}"' in dialog for k in kinds.TYPES), dialog[:200])
+check('Add Root Folder help says connect RomM first', "connect RomM first" in rf_src)
+check('saving RomM syncs right away', '_sync_after_save' in open('/src/preludarr/romm.py').read())
+
 print(f'{sum(results)}/{len(results)} passed')
 sys.exit(0 if all(results) else 1)
