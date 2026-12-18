@@ -34,6 +34,7 @@ import auto_backup
 import ratelimit  # V1.9.14 per-source rate limits
 import theme_review  # V1.9.4 review extra theme files + theme trash
 import arr
+import romm
 import sources
 import kinds  # Preludarr 1.11: Anime / Anime Movies / Shows / Movies
 import httpserver  # 1.12: hardened HTTP server
@@ -1393,6 +1394,12 @@ def discover(only=None):
  for label,root in (list(ROOTS) if only is None else [(l,r) for l,r in ROOTS if r==Path(only)]):
   with db() as c:
    known={r[0] for r in c.execute('SELECT path FROM shows') if Path(r[0]).parent==root}
+  if kinds.is_game(label) and romm.configured(CONFIG):  # Preludarr 1.21: keep one folder per RomM game
+   try:
+    r=romm.sync_root(sys.modules[__name__],root)
+    if r['created'] or r['renamed']:event(label,'info',f"RomM sync: {r['created']} game folder(s) created, {r['renamed']} renamed")
+   except Exception as error:
+    event(label,'warning','RomM sync failed: '+(str(error) if isinstance(error,ValueError) else type(error).__name__))
   try:
    if root.is_symlink() or not root.is_dir():raise FileNotFoundError()
    folders=list(root.iterdir())
@@ -1445,6 +1452,26 @@ def process(path):
    save(path,root_label,name,'installed','Already exists');last_op(path,name,'installed','Already exists');return 'Already installed'
   reason='An unusable theme.mp3 already exists. Review it before replacing; Preludarr will not overwrite it automatically.'
   save(path,root_label,name,'review',reason);last_op(path,name,'review',reason);return 'Needs review: '+reason
+ if kinds.is_game(root_label):  # Preludarr 1.21: Games — an exact Zophar match installs, YouTube picks wait for approval
+  found,notes=sources.cached_find(sys.modules[__name__],str(path),name,root_label,interactive=False)
+  exact=[f for f in found if f.get('source')=='zophar']
+  why=''
+  for pick in exact:  # best candidate first; a jingle-length track falls through to the next one
+   try:
+    save(path,root_label,name,'downloading',"Downloading from Zophar's Domain: "+str(pick.get('track') or '')[:120])
+    sources.install(sys.modules[__name__],str(path),pick)
+    msg="Installed from Zophar's Domain: "+str(pick.get('track') or '')[:150]
+    save(path,root_label,name,'installed',msg);last_op(path,name,'installed',msg);return msg
+   except Exception as error:
+    why=(str(error) if isinstance(error,ValueError) else type(error).__name__)
+  if exact:
+   msg="Zophar's Domain had no usable theme track ("+why[:120]+'). Look again on the title page for YouTube suggestions.'
+  else:
+   msg=(f'{len(found)} YouTube suggestion(s) ready — approve one in the Theme Queue or on the title page' if found else
+        ('Lookup waiting: ' if sources.waiting(notes) else 'No theme found yet: ')+' '.join(notes)[:200])
+  # Nothing to install automatically: back off so this game doesn't take an automatic slot on every scan.
+  theme_retry.defer(sys.modules[__name__],path,msg[:300],retry_after=0 if sources.waiting(notes) else 7*86400)
+  save(path,root_label,name,'missing',msg);last_op(path,name,'missing',msg);return 'Suggestions: '+msg
  if kinds.is_regular(root_label):  # Preludarr 1.11: Shows / Movies are never installed automatically — suggestions only
   found,notes=sources.cached_find(sys.modules[__name__],str(path),name,root_label,interactive=False)
   msg=(f'{len(found)} theme suggestion(s) ready — open the title to preview and choose' if found else ('Lookup waiting: ' if sources.waiting(notes) else 'No theme found yet: ')+' '.join(notes)[:200])
@@ -2931,6 +2958,8 @@ class Handler(app_logs.RequestTrace, httpserver.Hardened, BaseHTTPRequestHandler
    return __import__('download_clients').limits_post(self,auth.redirect)
   if self.path=='/connect/arr':
    return arr.post(sys.modules[__name__],self,auth.redirect)
+  if self.path=='/connect/romm':  # Preludarr 1.21
+   return romm.post(sys.modules[__name__],self,auth.redirect)
   if self.path=='/connect/arr-create':
    return arr.create_post(sys.modules[__name__],self,auth.redirect)
   if self.path in ('/library-health/keep','/library-health/trash'):

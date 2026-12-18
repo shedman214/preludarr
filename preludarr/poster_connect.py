@@ -377,8 +377,14 @@ class _RenderProxy:
             except Exception as error:
                 print('AniDB settings card error: ' + type(error).__name__, flush=True)
                 anidb_html = ''
+            try:
+                romm_html = __import__('romm').connect_html(self._config, qs.get('romm_notice', [''])[0])  # Preludarr 1.21
+            except Exception as error:
+                print('RomM card error: ' + type(error).__name__, flush=True)
+                romm_html = ''
             body = (body[:marker] + '<div class="cx-sec" id="cx-sec-posters">' + panel_html(self._config, notice) + '</div>'
-                    '<div class="cx-sec" id="cx-sec-arr">' + arr_html + '</div><div class="cx-sec" id="cx-sec-anidb">' + anidb_html + '</div>' + body[marker:])
+                    '<div class="cx-sec" id="cx-sec-arr">' + arr_html + '</div><div class="cx-sec" id="cx-sec-anidb">' + anidb_html + '</div>'
+                    '<div class="cx-sec" id="cx-sec-romm">' + romm_html + '</div>' + body[marker:])
             start = body.find('<section class="cx-sec" id="cx-sec-media">')
             try:
                 head = media_servers.connect_tabs(tab) + media_servers.connect_overview(self._config)

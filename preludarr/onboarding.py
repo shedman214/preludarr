@@ -21,7 +21,7 @@ def box(app):
                 '<p class="muted">Optional: connect Plex, Jellyfin or Emby in <a href="/media-servers">Settings → Connect</a> for collections and refreshes.</p>'
                 + CSS + '</section>')
     s = __import__('sources').settings(app.CONFIG)
-    if any(kinds.is_regular(lib) for lib, _ in roots) and not (s['plex'] or s['themerrdb']):
+    if any(lib in ('Shows', 'Movies') for lib, _ in roots) and not (s['plex'] or s['themerrdb']):
         return ('<section class="panel" id="getting-started"><p><strong>Tip:</strong> your Shows and Movies have no theme source yet. Turn on '
                 '<em>Plex TV Themes</em> and <em>ThemerrDB</em> in <a href="/download-clients?tab=sources">Settings → Download Clients</a> '
                 '(and add a TMDB key in <a href="/media-servers">Settings → Connect</a>).</p>' + CSS + '</section>')

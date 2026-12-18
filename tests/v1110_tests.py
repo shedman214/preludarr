@@ -53,10 +53,13 @@ redirected = []
 redirect = lambda h, loc: redirected.append(urllib.parse.unquote_plus(loc)) or loc  # noqa: E731
 
 # ------------------------------------------------------------------ types ----
-check('Four types; stored values unchanged for existing installs', kinds.TYPES == ('Anime TV', 'Anime Movies', 'Shows', 'Movies')
-      and [kinds.label(k) for k in kinds.TYPES] == ['Anime TV', 'Anime Movies', 'Shows', 'Movies'])
-check('Series/movie and anime/regular come from the type', [kinds.is_movie(k) for k in kinds.TYPES] == [False, True, False, True]
-      and [kinds.is_anime(k) for k in kinds.TYPES] == [True, True, False, False] and [kinds.is_regular(k) for k in kinds.TYPES] == [False, False, True, True])
+check('Five types (Games since 1.21); stored values unchanged for existing installs',
+      kinds.TYPES == ('Anime TV', 'Anime Movies', 'Shows', 'Movies', 'Games')
+      and [kinds.label(k) for k in kinds.TYPES] == ['Anime TV', 'Anime Movies', 'Shows', 'Movies', 'Games'])
+check('Series/movie and anime/regular come from the type', [kinds.is_movie(k) for k in kinds.TYPES] == [False, True, False, True, False]
+      and [kinds.is_anime(k) for k in kinds.TYPES] == [True, True, False, False, False]
+      and [kinds.is_regular(k) for k in kinds.TYPES] == [False, False, True, True, True]
+      and [kinds.is_game(k) for k in kinds.TYPES] == [False, False, False, False, True])
 rf.add(app, str(work / 'shows'), 'TV', 'Shows')
 rf.add(app, str(work / 'films'), 'Films', 'Movies')
 try:
@@ -224,7 +227,7 @@ check('Install needs the confirmation tick', 'Tick the confirmation box' in redi
 regular.post(app, H('/regular/install', urllib.parse.urlencode({'path': P('shows/Breaking Bad (2008)'), 'idx': '0', 'confirm': '1', 'proposal': 'stale'})), redirect)
 check('A refreshed suggestion cannot silently replace the one the user reviewed', 'changed meanwhile' in redirected[-1], redirected[-1])
 regular.post(app, H('/regular/install', urllib.parse.urlencode({'path': P('anime/Naruto (2002)'), 'idx': '0', 'confirm': '1'})), redirect)
-check('Anime titles are refused here', 'not in a Shows or Movies root folder' in redirected[-1], redirected[-1])
+check('Anime titles are refused here', 'not in a Shows, Movies or Games root folder' in redirected[-1], redirected[-1])
 
 # ---- 1.11.8: streamed install progress; read-only folders stop before any download ----
 class SH:

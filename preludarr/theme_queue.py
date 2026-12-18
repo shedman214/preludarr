@@ -85,9 +85,12 @@ def propose(app, row):
         return 'skipped', '', None, 'Already has a theme.mp3 — left untouched.'
     if __import__('kinds').is_regular(row['library']):  # Preludarr 1.11: Shows / Movies skip AnimeThemes
         found, notes = sources.cached_find(app, path, name, row['library'], interactive=False)
-        ready = [f for f in found if f.get('source') in ('plex', 'themerrdb')]
+        ready = [f for f in found if f.get('source') in ('plex', 'themerrdb', 'zophar', 'youtube_game')]
         if ready:
-            return 'proposed', ready[0]['source'], {'kind': 'fallback', **ready[0], 'how': 'Found by exact ID — check before approving'}, ' '.join(notes)
+            how = {'zophar': "Exact title + platform match on Zophar's Domain — check before approving",
+                   'youtube_game': 'YouTube title-theme search for this game — preview before approving'}.get(
+                       ready[0]['source'], 'Found by exact ID — check before approving')
+            return 'proposed', ready[0]['source'], {'kind': 'fallback', **ready[0], 'how': how}, ' '.join(notes)
         if found:
             return 'no_match', '', None, f'{len(found)} YouTube search result(s) to preview on the title page (YouTube results are never installed by the queue).'
         return 'no_match', '', None, ' '.join(notes) + ' Use the title page for a manual upload or YouTube link.'

@@ -29,6 +29,16 @@ SOURCES = (
     ('plex', 'Plex TV Themes', 'TV series only · by TVDB id · direct MP3'),
     ('themerrdb', 'ThemerrDB', 'TV + movies · by TMDB id · YouTube link via the YouTube download client'),
 )
+GAME_SOURCES = (  # Preludarr 1.21 — used only for Games root folders (RomM)
+    ('zophar', "Zophar's Domain",
+     "Video-game soundtracks with one MP3 per track. Preludarr looks for an album with exactly the game's title on the same "
+     "platform and takes its title-screen, opening or main theme. Exact matches are installed automatically when Automatic "
+     "Themes is on; otherwise they wait in the Theme Queue."),
+    ('game_youtube', 'YouTube (games)',
+     "Asked only when Zophar's Domain has nothing. One search per game through your YouTube download client (not the YouTube "
+     "API, so Shows and Movies keep their daily search budget). Only results that name the game and look like a title, main "
+     "or opening theme are kept; trailers, gameplay, covers and remixes are skipped. Picks are suggestions for you to approve."),
+)
 PLEX_HOST = 'tvthemes.plexapp.com'
 THEMERR = 'https://themerr.lizardbyte.dev/ThemerrDB/{kind}/themoviedb/{id}.json'
 THEMERR_IMDB = 'https://themerr.lizardbyte.dev/ThemerrDB/movies/imdb/{id}.json'  # Preludarr 1.11: movies without a TMDB id
@@ -41,7 +51,7 @@ def _e(value):
 
 
 def settings(config):
-    data = {'plex': False, 'themerrdb': False, 'tmdb_search': True}
+    data = {'plex': False, 'themerrdb': False, 'tmdb_search': True, 'zophar': True, 'game_youtube': True}
     try:
         saved = json.loads((Path(config) / FILE).read_text())
         for k in data:
@@ -57,7 +67,7 @@ def save_settings(config, data):
     tmp = path.with_name('.' + FILE + '.part')
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o600)
     with os.fdopen(fd, 'w') as f:
-        json.dump({k: bool(data.get(k)) for k in ('plex', 'themerrdb', 'tmdb_search')}, f)
+        json.dump({k: bool(data.get(k)) for k in ('plex', 'themerrdb', 'tmdb_search', 'zophar', 'game_youtube')}, f)
     os.replace(tmp, path)
 
 
@@ -150,6 +160,8 @@ def find(app, path, name, library, interactive=True, everywhere=False, *, identi
     kinds = __import__('kinds')
     s = settings(app.CONFIG)
     found, notes = [], []
+    if kinds.is_game(library):
+        return find_game(app, path, name, s)
     if not (s['plex'] or s['themerrdb']):
         notes.append('Plex TV Themes and ThemerrDB are off (Settings → Download Clients).')
         got = {}
@@ -172,6 +184,51 @@ def find(app, path, name, library, interactive=True, everywhere=False, *, identi
         found += results
         if note:
             notes.append(note)
+    return found, notes
+
+
+ZOPHAR_REJECTED = 'preludarr_zophar_rejected.json'
+
+
+def _zophar_rejected(app):
+    try:
+        data = json.loads((Path(app.CONFIG) / ZOPHAR_REJECTED).read_text())
+        return set(data) if isinstance(data, list) else set()
+    except (OSError, ValueError):
+        return set()
+
+
+def _reject_zophar(app, url):
+    """Remember a track that failed validation, so Look again moves on (to the next track or to YouTube)."""
+    urls = sorted(_zophar_rejected(app) | {url})[-5000:]
+    path = Path(app.CONFIG) / ZOPHAR_REJECTED
+    tmp = path.with_name('.' + path.name + '.part')
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    with os.fdopen(fd, 'w') as f:
+        json.dump(urls, f)
+    os.replace(tmp, path)
+
+
+def find_game(app, path, name, s=None):
+    """Games (1.21): Zophar's Domain (exact title + platform), then YouTube title-theme search."""
+    s = s or settings(app.CONFIG)
+    info = __import__('romm').game_info(app.CONFIG, path)
+    if not info:
+        return [], ['This game folder is not in the last RomM sync yet — sync game folders in Settings → Connect → RomM.']
+    found, notes = [], []
+    if s.get('zophar', True):
+        more, why = __import__('zophar').find(info['title'], info.get('platform_slug'), rejected=_zophar_rejected(app))
+        found += more
+        notes += why
+    else:
+        notes.append("Zophar's Domain is off (Settings → Download Clients).")
+    if not found:
+        if s.get('game_youtube', True):
+            more, why = __import__('game_youtube').find(app.CONFIG, info['title'], info.get('platform') or '')
+            found += more
+            notes += why
+        else:
+            notes.append('YouTube search for games is off (Settings → Download Clients).')
     return found, notes
 
 
@@ -246,6 +303,9 @@ def proposal_key(proposal):
 def cached_find(app, path, name, library, refresh=False, interactive=True, everywhere=False):
     """Remember successful results for a week, genuine misses for a day, and temporary delays only briefly."""
     signature = cache_signature(app)
+    if __import__('kinds').is_game(library):  # a RomM title/platform change looks the game up again
+        info = __import__('romm').game_info(app.CONFIG, path) or {}
+        signature = hashlib.sha256((signature + json.dumps(info, sort_keys=True)).encode()).hexdigest()
     current = int(time.time())
     with app.db() as c:
         identity = [_stored_ids(c, path)]
@@ -316,6 +376,39 @@ def install(app, path, proposal, progress=None):
                                           metadata={'source':'ThemerrDB · YouTube','song':details.get('title'),'source_id':details.get('video_id')})
         finally:
             yt.cleanup_stage(details['stage'], app.CONFIG)
+    if proposal['source'] == 'zophar':
+        zophar = __import__('zophar')
+        if not zophar.valid_track_url(proposal.get('url')):
+            raise ValueError("Unexpected Zophar's Domain address")
+        stage = Path(tempfile.mkdtemp(prefix='preludarr-source-', dir=app.CONFIG))
+        try:
+            say('downloading', "Downloading the theme from Zophar's Domain")
+            ctype, body = zophar.download(proposal['url'], MAX_AUDIO)
+            if not (ctype.startswith('audio/') or ctype in ('application/octet-stream', 'binary/octet-stream')):
+                _reject_zophar(app, proposal['url'])
+                raise ValueError("Zophar's Domain did not return usable theme audio")
+            if len(body) < zophar.MIN_THEME_BYTES:
+                _reject_zophar(app, proposal['url'])
+                raise ValueError('That track is only a few seconds long (a jingle), not a theme')
+            audio = stage / 'source.mp3'
+            audio.write_bytes(body)
+            say('converting', 'Converting and checking the audio')
+            return app.manual_install_mp3(folder, audio, replace=False, anime_slug='source_zophar', video_id=None, progress=progress,
+                                          activity_label="Zophar's Domain · " + str(proposal.get('track') or '')[:80],
+                                          metadata={'source': "Zophar's Domain", 'song': proposal.get('track') or ''})
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+    if proposal['source'] == 'youtube_game':
+        import youtube_download as yt
+        say('downloading', 'Downloading the audio from YouTube (usually 10–60 seconds)')
+        details = yt.download_to_stage(proposal['url'], app.CONFIG)
+        say('converting', 'Converting and checking the audio')
+        try:
+            return app.manual_install_mp3(folder, Path(details['audio']), replace=False, anime_slug='source_youtube_game', video_id=None,
+                                          progress=progress, activity_label='YouTube · ' + str(details.get('title') or '')[:80],
+                                          metadata={'source': 'YouTube', 'song': details.get('title'), 'source_id': details.get('video_id')})
+        finally:
+            yt.cleanup_stage(details['stage'], app.CONFIG)
     raise ValueError('Unknown source')
 
 
@@ -352,6 +445,14 @@ def cards_html(config):
                 '<form method="post" action="/download-clients/sources"><input type="hidden" name="source" value="', key, '">',
                 '<button type="submit" name="turn" value="', 'off' if on else 'on', '">', 'Turn off' if on else 'Turn on', '</button></form></section>']
     out.append(__import__('youtube_search').card_html())  # Preludarr 1.11
+    for key, name, desc in GAME_SOURCES:  # Preludarr 1.21: Games root folders (RomM)
+        on = s[key]
+        out += ['<section class="connection" id="dc-', key, '"><div class="conn-head"><span class="brand-mark" aria-hidden="true" ',
+                'style="font-size:28px;width:40px;text-align:center">🎮</span><div><div class="conn-name">', _e(name),
+                '</div><span class="tag ', 'on' if on else '', '">', 'On' if on else 'Off', '</span> <span class="tag">Games</span></div></div>',
+                '<div class="stats"><div>', _e(desc), '</div></div>',
+                '<form method="post" action="/download-clients/sources"><input type="hidden" name="source" value="', key, '">',
+                '<button type="submit" name="turn" value="', 'off' if on else 'on', '">', 'Turn off' if on else 'Turn on', '</button></form></section>']
     return ''.join(out)
 
 
@@ -362,12 +463,14 @@ def post(config, handler, redirect):
             raise ValueError('Invalid form.')
         form = urllib.parse.parse_qs(handler.rfile.read(size).decode('utf-8', 'strict'), max_num_fields=3)
         src, turn = form.get('source', [''])[0], form.get('turn', [''])[0]
-        if src not in ('plex', 'themerrdb', 'tmdb_search') or turn not in ('on', 'off'):
+        if src not in ('plex', 'themerrdb', 'tmdb_search', 'zophar', 'game_youtube') or turn not in ('on', 'off'):
             raise ValueError('Unknown source.')
         data = settings(config)
         data[src] = turn == 'on'
         save_settings(config, data)
-        msg = dict((k, n) for k, n, _ in SOURCES).get(src, src) + (' turned on (fallback only).' if turn == 'on' else ' turned off.')
+        names = dict((k, n) for k, n, _ in SOURCES + GAME_SOURCES)
+        msg = names.get(src, src) + ((' turned on.' if src in dict((k, n) for k, n, _ in GAME_SOURCES) else ' turned on (fallback only).')
+                                     if turn == 'on' else ' turned off.')
     except (ValueError, OSError, UnicodeError) as error:
         msg = 'Not saved: ' + (str(error) if isinstance(error, ValueError) else 'settings could not be written.')
     return redirect(handler, '/download-clients?' + urllib.parse.urlencode({'tab': 'sources', 'notice': msg}))
