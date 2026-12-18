@@ -42,9 +42,18 @@ def names_game(game, video_title):
     return bool(want) and sum(w in have for w in want) / len(want) >= 0.8
 
 
+def _bad(game, video_title):
+    """A reject word counts only when it is not part of the game's own name (Metal Gear Solid, Remix Heroes…)."""
+    own = ' ' + ' '.join(_words(game)) + ' '
+    for m in _BAD.finditer(video_title):
+        if ' ' + ' '.join(_words(m.group(0))) + ' ' not in own:
+            return True
+    return False
+
+
 def score(game, video_title, seconds):
     """Score for one search result; 0 or less means rejected."""
-    if not (MIN_SECONDS <= seconds <= MAX_SECONDS) or _BAD.search(video_title) or not names_game(game, video_title):
+    if not (MIN_SECONDS <= seconds <= MAX_SECONDS) or _bad(game, video_title) or not names_game(game, video_title):
         return 0
     return sum(weight for pattern, weight in _GOOD if pattern.search(video_title))
 

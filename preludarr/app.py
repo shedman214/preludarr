@@ -1466,9 +1466,11 @@ def process(path):
     why=(str(error) if isinstance(error,ValueError) else type(error).__name__)
   if exact:
    msg="Zophar's Domain had no usable theme track ("+why[:120]+'). Look again on the title page for YouTube suggestions.'
-   save(path,root_label,name,'missing',msg);last_op(path,name,'missing',msg);return msg
-  msg=(f'{len(found)} YouTube suggestion(s) ready — approve one in the Theme Queue or on the title page' if found else
-       ('Lookup waiting: ' if sources.waiting(notes) else 'No theme found yet: ')+' '.join(notes)[:200])
+  else:
+   msg=(f'{len(found)} YouTube suggestion(s) ready — approve one in the Theme Queue or on the title page' if found else
+        ('Lookup waiting: ' if sources.waiting(notes) else 'No theme found yet: ')+' '.join(notes)[:200])
+  # Nothing to install automatically: back off so this game doesn't take an automatic slot on every scan.
+  theme_retry.defer(sys.modules[__name__],path,msg[:300],retry_after=0 if sources.waiting(notes) else 7*86400)
   save(path,root_label,name,'missing',msg);last_op(path,name,'missing',msg);return 'Suggestions: '+msg
  if kinds.is_regular(root_label):  # Preludarr 1.11: Shows / Movies are never installed automatically — suggestions only
   found,notes=sources.cached_find(sys.modules[__name__],str(path),name,root_label,interactive=False)

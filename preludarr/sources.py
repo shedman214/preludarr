@@ -187,6 +187,28 @@ def find(app, path, name, library, interactive=True, everywhere=False, *, identi
     return found, notes
 
 
+ZOPHAR_REJECTED = 'preludarr_zophar_rejected.json'
+
+
+def _zophar_rejected(app):
+    try:
+        data = json.loads((Path(app.CONFIG) / ZOPHAR_REJECTED).read_text())
+        return set(data) if isinstance(data, list) else set()
+    except (OSError, ValueError):
+        return set()
+
+
+def _reject_zophar(app, url):
+    """Remember a track that failed validation, so Look again moves on (to the next track or to YouTube)."""
+    urls = sorted(_zophar_rejected(app) | {url})[-5000:]
+    path = Path(app.CONFIG) / ZOPHAR_REJECTED
+    tmp = path.with_name('.' + path.name + '.part')
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+    with os.fdopen(fd, 'w') as f:
+        json.dump(urls, f)
+    os.replace(tmp, path)
+
+
 def find_game(app, path, name, s=None):
     """Games (1.21): Zophar's Domain (exact title + platform), then YouTube title-theme search."""
     s = s or settings(app.CONFIG)
@@ -195,7 +217,7 @@ def find_game(app, path, name, s=None):
         return [], ['This game folder is not in the last RomM sync yet — sync game folders in Settings → Connect → RomM.']
     found, notes = [], []
     if s.get('zophar', True):
-        more, why = __import__('zophar').find(info['title'], info.get('platform_slug'))
+        more, why = __import__('zophar').find(info['title'], info.get('platform_slug'), rejected=_zophar_rejected(app))
         found += more
         notes += why
     else:
@@ -281,6 +303,9 @@ def proposal_key(proposal):
 def cached_find(app, path, name, library, refresh=False, interactive=True, everywhere=False):
     """Remember successful results for a week, genuine misses for a day, and temporary delays only briefly."""
     signature = cache_signature(app)
+    if __import__('kinds').is_game(library):  # a RomM title/platform change looks the game up again
+        info = __import__('romm').game_info(app.CONFIG, path) or {}
+        signature = hashlib.sha256((signature + json.dumps(info, sort_keys=True)).encode()).hexdigest()
     current = int(time.time())
     with app.db() as c:
         identity = [_stored_ids(c, path)]
@@ -358,11 +383,12 @@ def install(app, path, proposal, progress=None):
         stage = Path(tempfile.mkdtemp(prefix='preludarr-source-', dir=app.CONFIG))
         try:
             say('downloading', "Downloading the theme from Zophar's Domain")
-            status, ctype, final, body = _get(proposal['url'], MAX_AUDIO, timeout=90)
-            if (status != 200 or final.hostname != zophar.FILES_HOST or not 1024 <= len(body) <= MAX_AUDIO
-                    or not (ctype.startswith('audio/') or ctype in ('application/octet-stream', 'binary/octet-stream'))):
+            ctype, body = zophar.download(proposal['url'], MAX_AUDIO)
+            if not (ctype.startswith('audio/') or ctype in ('application/octet-stream', 'binary/octet-stream')):
+                _reject_zophar(app, proposal['url'])
                 raise ValueError("Zophar's Domain did not return usable theme audio")
             if len(body) < zophar.MIN_THEME_BYTES:
+                _reject_zophar(app, proposal['url'])
                 raise ValueError('That track is only a few seconds long (a jingle), not a theme')
             audio = stage / 'source.mp3'
             audio.write_bytes(body)

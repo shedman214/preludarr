@@ -39,7 +39,9 @@ n = romm.folder_name({'id': 7, 'title': 'Pokémon: Red/Blue? <Ver.> "X"', 'platf
 check('unsafe characters removed', not any(c in n for c in '/\\:*?"<>|') and n.endswith('{romm-7}'), n)
 n = romm.folder_name({'id': 8, 'title': '...', 'platform': ''})
 check('empty title falls back and no platform', n == 'Game {romm-8}', n)
-check('long titles are capped', len(romm.folder_name({'id': 9, 'title': 'x' * 500, 'platform': 'p' * 99})) < 220)
+check('long titles are capped', len(romm.folder_name({'id': 9, 'title': 'x' * 500, 'platform': 'p' * 99}).encode()) <= 240)
+wide = romm.folder_name({'id': 10, 'title': '日' * 100, 'platform': 'SNES'})
+check('limit is in UTF-8 bytes, tag kept', len(wide.encode()) <= 240 and wide.endswith('(SNES) {romm-10}'), str(len(wide.encode())))
 check('game_id parses the tag', romm.game_id('/games/Wolfchild (Sega Genesis) {romm-5244}') == 5244
       and romm.game_id('/games/Some Show (2020)') is None)
 check('token validation', romm.valid_token('rmm_' + 'a' * 40) and not romm.valid_token('bad token') and not romm.valid_token('x'))
@@ -57,9 +59,10 @@ check('sync creates one folder per game', r['created'] == 2 and (root / 'Tomba! 
 (root / 'Unrelated folder').mkdir()
 listing[1] = {'id': 2, 'title': 'Mega Man X', 'platform': 'Super Nintendo', 'platform_slug': 'snes'}
 r = romm.sync_root(app, root, listing[:1] + listing[1:])
-moved = root / 'Mega Man X (Super Nintendo) {romm-2}'
-check('rename keeps the theme', r['renamed'] == 1 and (moved / 'theme.mp3').is_file()
-      and not (root / 'Mega Man X (SNES) {romm-2}').exists(), str(r))
+moved = root / 'Mega Man X (SNES) {romm-2}'
+check('a RomM rename never renames the folder (history stays with it)', r['renamed'] == 0 and r['created'] == 0
+      and (moved / 'theme.mp3').is_file() and not (root / 'Mega Man X (Super Nintendo) {romm-2}').exists(), str(r))
+check('game info follows RomM', romm.game_info(app.CONFIG, moved)['platform'] == 'Super Nintendo')
 r = romm.sync_root(app, root, listing[:1])
 check('games gone from RomM are never deleted', moved.is_dir() and (moved / 'theme.mp3').is_file()
       and (root / 'Unrelated folder').is_dir() and r['created'] == 0 and r['renamed'] == 0)
@@ -103,6 +106,8 @@ ranked = zophar.rank_tracks(zophar.track_names(album))
 check('jingles, game over and "No Intro" loops are not chosen first', ranked[0][1] == 'Story Music Box', str(ranked[:2]))
 check('jingle and game over excluded entirely', all(n not in ('Nintendo Mark', 'Game Over') for _, n in ranked))
 album2 = ''.join(f'<a href="{base}{n}.mp3">x</a>' for n in ('01%20Opening', '02%20Main%20Theme', '03%20Title%20Screen'))
+album3 = ''.join(f'<a href="{base}{n}.mp3">x</a>' for n in ('01%20Title%20Jingle', '02%20Stage%201'))
+check('skip words apply to preferred tracks too', zophar.rank_tracks(zophar.track_names(album3))[0][1] == 'Stage 1')
 check('title screen preferred over opening and main theme', zophar.rank_tracks(zophar.track_names(album2))[0][1] == 'Title Screen')
 check('unknown platform explains itself', zophar.find('Game', 'unknown-console')[0] == [])
 # find(): jingle-length tracks are never proposed (sizes from HEAD; network stubbed)
@@ -114,6 +119,8 @@ sizes = {'banner': 50_000, '01%20Title%20Theme': 90_000, '02%20Dearly%20Beloved'
 zophar._size = lambda url: sizes[url.rsplit('/', 1)[1][:-4]]
 props, why = zophar.find('Kingdom Hearts 3D: Dream Drop Distance', '3ds')
 check('short tracks dropped before proposing', [p['track'] for p in props] == ['Dearly Beloved'], str([p['track'] for p in props]))
+props, why = zophar.find('Kingdom Hearts 3D: Dream Drop Distance', '3ds', rejected={base + '02%20Dearly%20Beloved.mp3'})
+check('rejected tracks are not proposed again', props == [], str(props))
 sizes['02%20Dearly%20Beloved'] = 10
 props, why = zophar.find('Kingdom Hearts 3D: Dream Drop Distance', '3ds')
 check('only jingles -> no proposal, explained', props == [] and 'jingles' in why[0], str(why))
@@ -136,19 +143,21 @@ check('yt-dlp output parsed, junk ignored', len(parsed) == 6, str(len(parsed)))
 best = game_youtube.rank('Kingdom Hearts 3D: Dream Drop Distance', parsed)
 check('title screen ranked first', best and best[0][1] == '1tiXKyfsWvw', str(best[:1]))
 ids = {b[1] for b in best}
+check('reject words inside the game name are allowed', game_youtube.score('Metal Gear Solid', 'Metal Gear Solid - Main Theme', 180) > 0
+      and game_youtube.score('Sonic the Hedgehog', 'Sonic the Hedgehog Title Theme (Metal Cover)', 180) == 0)
 check('cinematic, long, other game and remix rejected', not ids & {'itOeSLpC7NE', 'aaaaaaaaaaa', 'bbbbbbbbbbb', 'ccccccccccc'}, str(ids))
 
 # ---- sources.find_game order and toggles
 calls = []
 zophar_find, yt_find = zophar.find, game_youtube.find
-zophar.find = lambda title, slug, limit=3: (calls.append(('z', title, slug)) or ([{'source': 'zophar', 'url': base + 'a.mp3', 'track': 'Title'}], []))
+zophar.find = lambda title, slug, limit=3, rejected=(): (calls.append(('z', title, slug)) or ([{'source': 'zophar', 'url': base + 'a.mp3', 'track': 'Title'}], []))
 game_youtube.find = lambda cfg, title, plat, limit=3: (calls.append(('y', title, plat)) or ([{'source': 'youtube_game'}], []))
 tomba = str(root / 'Tomba! (PlayStation) {romm-1}')
 found, notes = sources.find_game(app, tomba, 'x')
 check('Zophar first; YouTube not asked when Zophar matched', [c[0] for c in calls] == ['z'] and calls[0][1:] == ('Tomba!', 'psx')
       and found[0]['source'] == 'zophar')
 calls.clear()
-zophar.find = lambda title, slug, limit=3: (calls.append(('z',)) or ([], ['none']))
+zophar.find = lambda title, slug, limit=3, rejected=(): (calls.append(('z',)) or ([], ['none']))
 found, notes = sources.find_game(app, tomba, 'x')
 check('YouTube asked when Zophar has nothing', [c[0] for c in calls] == ['z', 'y'] and found[0]['source'] == 'youtube_game')
 calls.clear()
@@ -160,6 +169,20 @@ check('game toggles persisted, existing keys kept', s['zophar'] is False and s['
 found, notes = sources.find_game(app, str(root / 'Not synced {romm-999}'), 'x')
 check('unsynced folder explains itself', found == [] and 'RomM sync' in notes[0])
 zophar.find, game_youtube.find = zophar_find, yt_find
+
+# ---- redirect-free, host-limited Zophar requests
+try:
+    zophar._open('https://evil.example/x')
+    ok = False
+except ValueError:
+    ok = True
+check('Zophar requests refuse other hosts', ok)
+check('no redirects are followed', any(isinstance(h, zophar._NoRedirect) for h in zophar._OPENER.handlers))
+
+# ---- Automatic Themes picks up Games
+import auto_themes  # noqa: E402
+src = open('/src/preludarr/auto_themes.py').read()
+check('Automatic Themes includes Games', "'Games'" in src.split('s.library IN', 1)[1].split(')', 1)[0])
 
 print(f'{sum(results)}/{len(results)} passed')
 sys.exit(0 if all(results) else 1)

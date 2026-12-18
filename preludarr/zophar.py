@@ -59,26 +59,52 @@ def norm(text):
     return ' '.join(w for w in t.split() if w not in _ARTICLES)
 
 
-def _get(url, limit=MAX_PAGE, timeout=25):
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None  # never follow a redirect off Zophar's own hosts
+
+
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
+
+
+def _pace():
+    """One request per second to Zophar, shared by pages, size checks and downloads."""
     with _LOCK:
         wait = MIN_GAP - (time.time() - _LAST[0])
         if wait > 0:
             time.sleep(wait)
         _LAST[0] = time.time()
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=timeout) as r:  # nosec B310 - fixed https hosts only
+
+
+def _open(url, method='GET', timeout=25):
+    host = urllib.parse.urlsplit(url).hostname
+    if not url.startswith('https://') or host not in ('www.zophar.net', FILES_HOST):
+        raise ValueError("Not a Zophar's Domain address")
+    _pace()
+    return _OPENER.open(urllib.request.Request(url, headers=UA, method=method), timeout=timeout)  # nosec B310 - checked above
+
+
+def _get(url, limit=MAX_PAGE, timeout=25):
+    with _open(url, timeout=timeout) as r:
         return r.read(limit + 1)[:limit].decode('utf-8', 'replace')
+
+
+def download(url, limit):
+    """(content_type, bytes) of one track from fi.zophar.net — paced, no redirects, size-capped."""
+    if not valid_track_url(url):
+        raise ValueError("Unexpected Zophar's Domain address")
+    with _open(url, timeout=90) as r:
+        if r.status != 200:
+            raise ValueError(f'HTTP {r.status}')
+        body = r.read(limit + 1)
+        if len(body) > limit:
+            raise ValueError('Track is too large')
+        return r.headers.get('Content-Type', ''), body
 
 
 def _size(url):
     """Content-Length of a track (HEAD request, same pacing); None when the server doesn't say."""
-    with _LOCK:
-        wait = MIN_GAP - (time.time() - _LAST[0])
-        if wait > 0:
-            time.sleep(wait)
-        _LAST[0] = time.time()
-    req = urllib.request.Request(url, headers=UA, method='HEAD')
-    with urllib.request.urlopen(req, timeout=20) as r:  # nosec B310 - fi.zophar.net only (checked by caller)
+    with _open(url, method='HEAD', timeout=20) as r:
         try:
             return int(r.headers.get('Content-Length') or 0) or None
         except ValueError:
@@ -114,13 +140,13 @@ def rank_tracks(tracks):
     """Best theme candidates first: title > opening > main theme > other non-jingle tracks."""
     ordered = []
     for pattern in _PREFER:
-        ordered += [t for t in tracks if pattern.search(t[1]) and t not in ordered]
+        ordered += [t for t in tracks if pattern.search(t[1]) and not _SKIP.search(t[1]) and t not in ordered]
     ordered += [t for t in tracks if t not in ordered and not _SKIP.search(t[1])]
     return ordered
 
 
-def find(title, platform_slug, limit=3):
-    """Proposals for a game (possibly empty) and notes explaining a miss."""
+def find(title, platform_slug, limit=3, rejected=()):
+    """Proposals for a game (possibly empty) and notes explaining a miss. `rejected`: track URLs that failed to install before."""
     sections = PLATFORMS.get(str(platform_slug or '').lower())
     if not sections:
         return [], [f"Zophar's Domain has no music section for this platform ({platform_slug or 'unknown'})."]
@@ -136,7 +162,7 @@ def find(title, platform_slug, limit=3):
         return [], ["Zophar's Domain has this album, but no MP3 tracks for it."]
     picked = []
     for u, name in tracks[:6]:  # drop jingle-length tracks before proposing anything
-        if not valid_track_url(u):
+        if not valid_track_url(u) or u in rejected:
             continue
         try:
             size = _size(u)

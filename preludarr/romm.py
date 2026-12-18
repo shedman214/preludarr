@@ -7,8 +7,9 @@ The token is stored 0600 in /config and is never shown, logged or sent anywhere 
 A Games root folder holds one folder per RomM game, named "<Game> (<Platform>) {romm-<id>}" — the same id-tag idea Preludarr
 uses for TVDB/TMDB folders. Each sync (on every scan of a Games root, and from the Connect card):
   * creates a folder for every game RomM lists that has none yet;
-  * renames a game's folder when RomM's title or platform name changed (the folder's theme.mp3 moves with it);
-  * never deletes anything — a game removed from RomM keeps its folder and theme until the user removes them.
+  * never renames or deletes: a folder is found by its {romm-<id>} tag, so a later title change in RomM doesn't matter
+    (renaming would orphan the title's Preludarr history, posters and queue entries), and a game removed from RomM keeps
+    its folder and theme until the user removes them.
 Everything else (Missing Themes, Theme Browser, Theme Queue, installs, history, undo) works on these folders unchanged.
 RomM itself plays the theme: the rommking build reads <Games root>/<…{romm-<id>}>/theme.mp3; for other RomM builds the
 folders are still a complete per-game theme library.
@@ -30,7 +31,8 @@ MAX_BYTES = 16 * 1024 * 1024
 MAX_GAMES = 100_000
 TAG = re.compile(r'\{romm-(\d{1,9})\}\s*$')
 UA = 'Preludarr/1.21 (self-hosted theme manager)'
-_LOCK = threading.Lock()
+_LOCK = threading.RLock()  # sync_all and scans both call sync_root
+MAX_NAME_BYTES = 240  # most filesystems allow 255 bytes per name
 _STATE = {}
 
 
@@ -60,7 +62,7 @@ def load(config):
                 if k in saved and isinstance(saved[k], type(data[k])):
                     data[k] = saved[k]
     except (OSError, ValueError):
-        pass
+        return data  # not configured yet (or unreadable): defaults
     return data
 
 
@@ -145,12 +147,19 @@ def games(data):
 # ------------------------------------------------------------------------------ folders ----
 def folder_name(game):
     """'<Game> (<Platform>) {romm-<id>}' made safe for every filesystem Preludarr supports."""
-    def clean(text):
-        text = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', ' ', str(text))
-        return re.sub(r'\s+', ' ', text).strip(' .')
-    title = clean(game['title'])[:150] or 'Game'
-    platform = clean(game.get('platform') or '')[:40]
-    return f"{title} ({platform}) {{romm-{int(game['id'])}}}" if platform else f"{title} {{romm-{int(game['id'])}}}"
+    def clean(raw):
+        safe = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', ' ', str(raw))
+        return re.sub(r'\s+', ' ', safe).strip(' .')
+    def fit(text, limit):
+        raw = text.encode('utf-8')
+        if len(raw) <= limit:
+            return text
+        return raw[:limit].decode('utf-8', 'ignore').rstrip(' .')
+    tag = f"{{romm-{int(game['id'])}}}"
+    platform = fit(clean(game.get('platform') or ''), 60)
+    suffix = (f' ({platform}) ' if platform else ' ') + tag
+    title = fit(clean(game['title']), MAX_NAME_BYTES - len(suffix.encode('utf-8'))) or 'Game'
+    return title + suffix
 
 
 def game_id(folder):
@@ -170,8 +179,12 @@ def game_info(config, folder):
 
 
 def sync_root(app, root, game_list=None):
-    """Create/rename game folders under one Games root. Returns counts. Never deletes."""
-    root = Path(root)
+    """Create missing game folders under one Games root. Returns counts. Never renames or deletes."""
+    with _LOCK:
+        return _sync_root(app, Path(root), game_list)
+
+
+def _sync_root(app, root, game_list):
     if root.is_symlink() or not root.is_dir():
         raise FileNotFoundError('Games root folder is unavailable')
     data = load(app.CONFIG)
@@ -182,22 +195,19 @@ def sync_root(app, root, game_list=None):
         rid = game_id(entry)
         if rid is not None and entry.is_dir() and not entry.is_symlink():
             existing.setdefault(rid, entry)
-    created = renamed = 0
+    created = renamed = 0  # renamed stays 0: folders are never renamed (see module notes)
     perms = __import__('permissions')
     for g in game_list:
+        if g['id'] in existing:
+            continue
         want = root / folder_name(g)
-        have = existing.get(g['id'])
         try:
-            if have is None:
-                if not want.exists():
-                    os.mkdir(want, 0o775)
-                    perms.apply_dir(app.CONFIG, want)
-                    created += 1
-            elif have.name != want.name and not want.exists():
-                os.rename(have, want)
-                renamed += 1
+            if not want.exists():
+                os.mkdir(want, 0o775)
+                perms.apply_dir(app.CONFIG, want)
+                created += 1
         except OSError as error:
-            print('RomM folder sync skipped one game (' + type(error).__name__ + ')', flush=True)
+            print(f'RomM folder sync skipped one game ({type(error).__name__})', flush=True)
     # Merge: a game RomM no longer lists keeps its entry, so its (kept) folder still looks up correctly.
     try:
         meta = json.loads((Path(app.CONFIG) / GAMES_FILE).read_text())
