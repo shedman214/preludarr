@@ -9,6 +9,23 @@ Versions follow [Semantic Versioning](https://semver.org/):
 
 Each release says what changed for users. Upgrades keep your data, settings and backups unless a release says otherwise.
 
+## [1.21.0] — 2026-12-18
+
+Your games get theme music too: connect RomM, add a Games root folder, and Preludarr finds each game's title theme.
+
+### ✨ Highlights
+- **Games (RomM)** as a new root-folder type, next to Anime TV, Anime Movies, Shows and Movies.
+- **Two game music sources:** Zophar's Domain first, YouTube as the backup.
+- **Everything you already use works for games:** Library, Missing Themes, Theme Browser, Theme Queue, Theme Management, Activity and Undo.
+
+### ➕ Added
+- **Connect → RomM.** Enter your RomM address and a read-only API token (RomM → Settings → Client API Tokens). The token is stored privately in `/config` and is never shown again.
+- **Games root folders.** Preludarr keeps one folder per RomM game, named `<Game> (<Platform>) {romm-<id>}`, and fills it with a `theme.mp3`. Folders are created on each scan and found by their `{romm-<id>}` tag, so they are never renamed. Nothing is ever deleted: a game removed from RomM keeps its folder and theme.
+- **Zophar's Domain.** Looks for an album with exactly the game's title on the same platform and takes its title-screen, opening or main theme. Logo jingles, sound effects, game-over and ending cues, and tracks shorter than about 25 seconds are skipped. With Automatic Themes on, these exact matches install by themselves.
+- **YouTube for games.** Asked only when Zophar's Domain has nothing. One search per game through your YouTube download client, not the YouTube Data API, so Shows and Movies keep their daily search budget. Only results that name the game and look like a title, main or opening theme are kept; trailers, gameplay, covers, remixes, hacks and remakes are skipped. Picks wait for your approval on the title page or in the Theme Queue.
+- **Download Clients.** On/off switches for Zophar's Domain and YouTube (games).
+- **RomM plays the themes.** With the [rommking](https://github.com/shedman214/rommking) build of RomM, put the Games root folder inside RomM's resources folder as `preludarr-games`, and each game's page plays its theme. With other RomM builds the folders are still a complete per-game theme library.
+
 ## [1.20.1] — 2026-11-29
 
 When Sonarr or Radarr renames a title folder, Preludarr can now bring its saved data along.
