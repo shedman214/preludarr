@@ -28,7 +28,7 @@ check('Connect: explicit ?tab= wins', all(v4.connect_tab(q(tab=t)) == t for t in
 check('Connect: unknown tab falls back to Status', v4.connect_tab(q(tab='x')) == 'status')
 check('Connect: back on the tab that just saved', (v4.connect_tab(q(arr_notice='x')), v4.connect_tab(q(poster_notice='x')), v4.connect_tab(q(anidb_notice='x')), v4.connect_tab(q(configure='plex'))) == ('arr', 'posters', 'anidb', 'media'))
 nav = v4.connect_tabs('arr')
-check('Connect: tab order Status, Media servers, Poster providers, Sonarr & Radarr, AniDB', re.findall(r'tab=(\w+)', nav) == ['status', 'media', 'posters', 'arr', 'anidb'])
+check('Connect: tab order Status, Media servers, Poster providers, Sonarr & Radarr, AniDB, RomM', re.findall(r'tab=(\w+)', nav) == ['status', 'media', 'posters', 'arr', 'anidb', 'romm'])
 check('Connect: only the chosen section is shown', 'main .cx-sec{display:none}' in nav and 'main #cx-sec-arr{display:block}' in nav and 'aria-current="page">Sonarr &amp; Radarr<' in nav)
 
 
@@ -46,7 +46,7 @@ h = H('/media-servers?tab=posters')
 pc.render_connect_page(h, app.CONFIG, v4.settings_page, app.ROOTS, app.db)
 body = h.sent[1]
 secs = re.findall(r'class="cx-sec" id="cx-sec-(\w+)"', body)
-check('Connect page: one section per tab, Status first', secs == ['status', 'media', 'posters', 'arr', 'anidb'], secs)
+check('Connect page: one section per tab, Status first', secs == ['status', 'media', 'posters', 'arr', 'anidb', 'romm'], secs)
 check('Connect page: Posters tab selected', 'main #cx-sec-posters{display:block}' in body)
 check('Connect page: Media servers section closes before Posters starts (not nested)', '</section><div class="cx-sec" id="cx-sec-posters">' in body)
 

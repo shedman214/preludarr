@@ -925,7 +925,8 @@ def connect_overview(config):
             '<style>.cx-table th,.cx-table td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid #2b3a55;vertical-align:top}.cx-table th[scope=row]{white-space:nowrap}</style></div></section>')
 
 
-CONNECT_TABS = (('status', 'Status'), ('media', 'Media servers'), ('posters', 'Poster providers'), ('arr', 'Sonarr & Radarr'), ('anidb', 'AniDB'))
+CONNECT_TABS = (('status', 'Status'), ('media', 'Media servers'), ('posters', 'Poster providers'), ('arr', 'Sonarr & Radarr'), ('anidb', 'AniDB'),
+                ('romm', 'RomM'))
 
 
 def connect_tab(query):
@@ -933,7 +934,7 @@ def connect_tab(query):
     tab = (query.get('tab') or [''])[0]
     if tab in dict(CONNECT_TABS):
         return tab
-    for key, t in (('arr_preview', 'arr'), ('arr_notice', 'arr'), ('poster_notice', 'posters'), ('anidb_notice', 'anidb'), ('configure', 'media'), ('add', 'media'), ('path', 'media')):
+    for key, t in (('romm_notice', 'romm'), ('arr_preview', 'arr'), ('arr_notice', 'arr'), ('poster_notice', 'posters'), ('anidb_notice', 'anidb'), ('configure', 'media'), ('add', 'media'), ('path', 'media')):
         if query.get(key):
             return t
     return 'status'

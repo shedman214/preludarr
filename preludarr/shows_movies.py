@@ -38,11 +38,13 @@ def panel(app, path, name, library):
     src = __import__('sources')
     yt = __import__('youtube_search')
     found, notes = src.cached_find(app, path, name, library)
-    order = ('Plex TV Themes → ThemerrDB' if library == 'Shows' else 'ThemerrDB') + ' → the MainThemeSoundtracks YouTube channel'
+    game = kinds.is_game(library)
+    order = ("Zophar's Domain → YouTube title-theme search" if game else
+             ('Plex TV Themes → ThemerrDB' if library == 'Shows' else 'ThemerrDB') + ' → the MainThemeSoundtracks YouTube channel')
     parts = ['<section class="panel" id="tp-suggest"><h3>Theme suggestions</h3>',
              '<p class="muted">', _e(kinds.label(library)), ' look for themes in this order: ', _e(order),
-             ', then YouTube search (preview only) if you turned it on. Nothing is installed until you confirm.</p>']
-    installable = [(i, f) for i, f in enumerate(found) if f.get('source') in ('plex', 'themerrdb')]
+             '.' if game else ', then YouTube search (preview only) if you turned it on.', ' Nothing is installed from here until you confirm.</p>']
+    installable = [(i, f) for i, f in enumerate(found) if f.get('source') in ('plex', 'themerrdb', 'zophar', 'youtube_game')]
     import os
     writable = os.access(path, os.W_OK)  # 1.11.5: say BEFORE the click that a read-only Docker volume blocks installs
     if installable and not writable:
@@ -52,8 +54,8 @@ def panel(app, path, name, library):
     for i, f in installable:
         vid = _VID.fullmatch(str(f.get('url') or ''))
         parts += ['<div class="rg-item"><div class="rg-head"><strong>', _e(f.get('track', '')), '</strong> <span class="tag on">', _e(f.get('label', '')), '</span></div>',
-                  '<p class="muted rg-why">Found by exact ID: ', _e(f.get('note', '')), '</p>']
-        if f['source'] == 'plex':
+                  '<p class="muted rg-why">', 'Found by exact ID: ' if f['source'] in ('plex', 'themerrdb') else '', _e(f.get('note', '')), '</p>']
+        if f['source'] in ('plex', 'zophar'):
             parts += ['<audio controls preload="none" src="', _e(f['url']), '"></audio>']
         elif vid:
             parts.append(_player(vid.group(1), f.get('track', '')))
@@ -61,7 +63,7 @@ def panel(app, path, name, library):
                   '<input type="hidden" name="idx" value="', str(i), '">',
                   '<input type="hidden" name="proposal" value="', _e(src.proposal_key(f)), '">',
                   '<label class="check"><input type="checkbox" name="confirm" value="1" required', '' if writable else ' disabled', '> Install this as theme.mp3',
-                  ' (downloads through the YouTube download client)' if f['source'] == 'themerrdb' else '', '</label>',
+                  ' (downloads through the YouTube download client)' if f['source'] in ('themerrdb', 'youtube_game') else '', '</label>',
                   '<button type="submit"', '' if writable else ' disabled title="The folder is read-only in Docker"', '>Install</button></form></div>']
     if searched:
         parts += ['<h4 class="rg-sub">YouTube search results <span class="muted">— preview only</span></h4>',
@@ -89,6 +91,7 @@ def panel(app, path, name, library):
     u, s = yt.usage(), yt.settings()
     parts += ['<form method="post" action="/regular/suggest" class="rg-again"><input type="hidden" name="path" value="', _e(path), '">',
               '<button type="submit" class="btn ghost">Look again</button><span class="muted">',
+              "Asks Zophar's Domain again, then YouTube (one search through your download client)." if game else
               ('Uses one YouTube search if Plex/ThemerrDB still find nothing (' + str(u['used']) + ' of ' + str(s['budget']) + ' used today).') if yt.ready() else
               'Asks Plex TV Themes / ThemerrDB again (YouTube search is off).', '</span></form>',
               '<style>#tp-suggest .rg-item{border:1px solid #334967;border-radius:10px;padding:12px 14px;margin:10px 0;background:#111b2d}',
@@ -184,7 +187,7 @@ def post(app, handler, redirect):
         with app.db() as c:
             row = c.execute('SELECT name,library FROM shows WHERE path=?', (path,)).fetchone()
         if not row or not __import__('kinds').is_regular(row['library']):
-            raise ValueError('That title is not in a Shows or Movies root folder.')
+            raise ValueError('That title is not in a Shows, Movies or Games root folder.')
         src = __import__('sources')
         if route == '/regular/suggest':
             everywhere = f('scope') == 'all'  # 1.12: after a MainThemeSoundtracks match, the user can still search all of YouTube
@@ -197,7 +200,7 @@ def post(app, handler, redirect):
                 saved = c.execute('SELECT found FROM theme_suggestions WHERE path=?', (path,)).fetchone()
             found = json.loads(saved['found']) if saved else []
             idx = int(f('idx')) if f('idx').isdigit() else -1
-            if not 0 <= idx < len(found) or found[idx].get('source') not in ('plex', 'themerrdb'):
+            if not 0 <= idx < len(found) or found[idx].get('source') not in ('plex', 'themerrdb', 'zophar', 'youtube_game'):
                 raise ValueError('That suggestion changed meanwhile — look again.')
             proposal = found[idx]
             if f('proposal') != src.proposal_key(proposal):
