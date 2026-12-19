@@ -9,6 +9,13 @@ Versions follow [Semantic Versioning](https://semver.org/):
 
 Each release says what changed for users. Upgrades keep your data, settings and backups unless a release says otherwise.
 
+## [1.21.2] — 2026-12-19
+
+YouTube downloads work again when you use a cookies.txt file.
+
+### 🔧 Fixed
+- **YouTube with cookies.** YouTube changed its player, and the bundled yt-dlp could no longer solve its challenge, so with cookies every YouTube download failed with "Requested format is not available". Preludarr now ships yt-dlp 2026.12.12 (with yt-dlp-ejs 0.9.0), and downloads through your cookies work again.
+
 ## [1.21.1] — 2026-12-18
 
 A small fix so you can add a Games root folder straight from the Add Root Folder dialog.
