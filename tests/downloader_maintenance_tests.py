@@ -16,13 +16,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class DownloaderMaintenance(unittest.TestCase):
     def test_installed_downloader_and_cli(self):
-        self.assertEqual(importlib.metadata.version('yt-dlp'), '2026.10.26')
+        self.assertEqual(importlib.metadata.version('yt-dlp'), '2026.12.12')
         result = subprocess.run(['yt-dlp', '--ignore-config', '--no-playlist', '--no-warnings',
                                  '--no-progress', '--socket-timeout', '15', '--retries', '2',
                                  '--fragment-retries', '2', '--version'], capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), '2026.10.26')
-        self.assertEqual(importlib.metadata.version('yt-dlp-ejs'), '0.8.0')
+        self.assertEqual(result.stdout.strip(), '2026.12.12')
+        self.assertEqual(importlib.metadata.version('yt-dlp-ejs'), '0.9.0')
 
     def test_generated_lock_is_reproducible_and_valid(self):
         import io

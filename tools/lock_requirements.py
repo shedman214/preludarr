@@ -8,7 +8,7 @@ import json
 import urllib.request
 from pathlib import Path
 
-PINS = [('yt-dlp[default]', 'yt-dlp', '2026.10.26'), ('yt-dlp-ejs', None, '0.8.0'), ('brotli', None, '1.2.1'), ('certifi', None, '2026.10.23'),
+PINS = [('yt-dlp[default]', 'yt-dlp', '2026.12.12'), ('yt-dlp-ejs', None, '0.9.0'), ('brotli', None, '1.2.1'), ('certifi', None, '2026.10.23'),
         ('charset-normalizer', None, '3.5.2'), ('idna', None, '3.20'), ('mutagen', None, '1.48.1'), ('pycryptodomex', None, '3.24.1'),
         ('requests', None, '2.34.2'), ('urllib3', None, '2.8.0'), ('websockets', None, '17.3')]
 
