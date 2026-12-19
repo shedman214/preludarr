@@ -16,7 +16,7 @@ from pathlib import Path
 
 import youtube_ui
 
-APP_VERSION='1.21.1'
+APP_VERSION='1.21.2'
 
 # Branding assets shipped in /app/static (V1.10.0: Preludarr logo + emblem; the Splicarr files stay allowed so cached pages
 # never show a broken image). Only these exact files are served.
