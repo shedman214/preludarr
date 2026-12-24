@@ -80,8 +80,16 @@ if anidb.enabled(CONFIG):anidb.ensure(CONFIG)  # V1.7.0: load (and at most daily
 LOCK=threading.Lock()
 STATUS={'running':False,'message':'Idle','last_scan':None,'active_path':None,'stage':'idle'}
 
+class _DBConnection(sqlite3.Connection):
+ """Connection whose context manager commits or rolls back and then closes (issue #35)."""
+ def __exit__(self,exc_type,exc,tb):
+  try:
+   return super().__exit__(exc_type,exc,tb)
+  finally:
+   self.close()
+
 def db():
- c=sqlite3.connect(DB,timeout=15); c.row_factory=sqlite3.Row
+ c=_DBConnection(DB,timeout=15); c.row_factory=sqlite3.Row
  c.execute('PRAGMA journal_mode=WAL')
  __import__('legacy_names').migrate_tables(c)  # 1.20: old poster-request table names, renamed once
  c.execute('CREATE TABLE IF NOT EXISTS shows (path TEXT PRIMARY KEY, library TEXT, name TEXT, state TEXT, detail TEXT, updated TEXT)')
