@@ -4,7 +4,6 @@ import json
 import os
 import sys
 import tempfile
-import time
 import urllib.request
 from pathlib import Path
 
@@ -20,6 +19,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'preludarr'))
 network_calls = []
 urllib.request.urlopen = lambda *args, **kwargs: network_calls.append(args) or (_ for _ in ()).throw(OSError('offline'))
 
+import anidb  # noqa: E402
+anidb_calls = []
+anidb.ensure = lambda *args, **kwargs: anidb_calls.append(args)
+
 import app  # noqa: E402
 
 results = []
@@ -30,7 +33,8 @@ def check(name, ok, detail=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f'  — {detail}' if detail else ''), flush=True)
 
 
-check('importing app starts no network request', (time.sleep(0.5), not network_calls)[1], f'{len(network_calls)} call(s)')
+check('importing app does not call anidb.ensure', not anidb_calls, f'{len(anidb_calls)} call(s)')
+check('importing app starts no network request', not network_calls, f'{len(network_calls)} call(s)')
 
 
 def fd_count():
@@ -77,6 +81,7 @@ try:
 except Exception:
     closed = True
 check('changes are rolled back and the connection is closed on an error', raise_inside and row is None and closed)
+check('no network request was made during the test', not network_calls, f'{len(network_calls)} call(s)')
 
 print(f'{sum(results)}/{len(results)} passed')
 sys.exit(0 if all(results) else 1)
