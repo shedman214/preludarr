@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Regression tests for SQLite connections opened with app.db() (issue #35)."""
+import json
 import os
 import sys
 import tempfile
+import time
+import urllib.request
 from pathlib import Path
 
 work = Path(tempfile.mkdtemp())
@@ -10,6 +13,12 @@ for n in ('anime', 'movies'):
     (work / n).mkdir(parents=True, exist_ok=True)
 os.environ.update(CONFIG_DIR=str(work / 'config'), TV_ROOT=str(work / 'anime'), MOVIE_ROOT=str(work / 'movies'), AUTO_DOWNLOAD='0', POSTER_BACKGROUND_ENABLED='0')
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'preludarr'))
+
+# Keep the test offline: AniDB defaults to enabled and would start a background download on import.
+(work / 'config' / 'anidb').mkdir(parents=True)
+(work / 'config' / 'anidb' / 'settings.json').write_text(json.dumps({'enabled': False}))
+network_calls = []
+urllib.request.urlopen = lambda *args, **kwargs: network_calls.append(args) or (_ for _ in ()).throw(OSError('offline'))
 
 import app  # noqa: E402
 
@@ -19,6 +28,9 @@ results = []
 def check(name, ok, detail=''):
     results.append(bool(ok))
     print(('PASS ' if ok else 'FAIL ') + name + (f'  — {detail}' if detail else ''), flush=True)
+
+
+check('importing app starts no network request', (time.sleep(0.5), not network_calls)[1], f'{len(network_calls)} call(s)')
 
 
 def fd_count():
